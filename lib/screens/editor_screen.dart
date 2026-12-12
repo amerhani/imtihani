@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 import 'done_screen.dart';
+import 'info_screen.dart';
 import 'preview_screen.dart';
 import 'question_editor.dart';
 
@@ -323,6 +324,11 @@ class _EditorScreenState extends State<EditorScreen> {
     final q = d.questions[qi];
     final b = q.branches[bi];
     final multi = q.hasBranches;
+    if (b.picked.isEmpty &&
+        b.type != QType.mcq &&
+        b.type != QType.trueFalse) {
+      b.picked.add(_blank(b));
+    }
     final dir = _ltr ? TextDirection.ltr : TextDirection.rtl;
     final showWords = b.words.isNotEmpty || _wordsOpen.contains(b);
     return Container(
@@ -362,6 +368,7 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
         ]),
         const SizedBox(height: 6),
+        if (b.type != QType.free)
         TextFormField(
           key: ValueKey('ins-${identityHashCode(b)}'),
           initialValue: b.instruction,
@@ -371,11 +378,18 @@ class _EditorScreenState extends State<EditorScreen> {
             _touch();
           },
           decoration: InputDecoration(
+              labelText: 'صيغة الفرع (اختياري)',
               hintText: _ltr
                   ? b.type.instructionEn(b.picked.length)
                   : b.type.instruction(b.picked.length),
               isDense: true),
         ),
+        if (b.picked.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('اضغط "نقطة" لكتابة السؤال.',
+                style: TextStyle(fontSize: 13, color: kMuted)),
+          ),
         if (showWords) ...[
           const SizedBox(height: 8),
           TextFormField(
@@ -437,7 +451,9 @@ class _EditorScreenState extends State<EditorScreen> {
               decoration: InputDecoration(
                   hintText: b.type == QType.fillBlank
                       ? 'اكتب الجملة ...... (النقاط للفراغ)'
-                      : 'اكتب نص الفقرة...',
+                      : b.type == QType.free
+                          ? 'اكتب السؤال أو النص هنا...'
+                          : 'اكتب نص السؤال...',
                   isDense: true),
             ),
             if (isMcq && p.options.isNotEmpty)
@@ -552,6 +568,18 @@ class _EditorScreenState extends State<EditorScreen> {
         ]),
         actions: [
           IconButton(
+            tooltip: 'معلومات الورقة',
+            icon: const Icon(Icons.tune),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => InfoScreen(draft: d, editing: true)));
+              if (mounted) {
+                _touch();
+                setState(() {});
+              }
+            },
+          ),
+          IconButton(
             tooltip: widget.editing ? 'تم' : 'التالي',
             icon: const Icon(Icons.arrow_forward),
             onPressed: _forward,
@@ -600,11 +628,20 @@ class _EditorScreenState extends State<EditorScreen> {
                 },
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               flex: 2,
               child: BigButton(
                   label: 'أضف سؤالاً', icon: Icons.add, onPressed: _addQuestion),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: BigButton(
+                label: widget.editing ? 'تم' : 'التالي',
+                icon: Icons.arrow_back,
+                outlined: true,
+                onPressed: _forward,
+              ),
             ),
           ]),
         ]),

@@ -22,9 +22,12 @@ const _grades = [
 
 /// الخطوة 3: معلومات الورقة. لكل حقل عين لإظهاره أو إخفائه في الورقة.
 class InfoScreen extends StatefulWidget {
-  const InfoScreen({super.key, required this.draft});
+  const InfoScreen({super.key, required this.draft, this.editing = false});
 
   final ExamDraft draft;
+
+  /// true عند فتحها من المحرر لتعديل المعلومات: الزر يحفظ ويرجع.
+  final bool editing;
 
   @override
   State<InfoScreen> createState() => _InfoScreenState();
@@ -110,6 +113,10 @@ class _InfoScreenState extends State<InfoScreen> {
     }
     _apply();
     if (d.autoMarks) d.redistribute();
+    if (widget.editing) {
+      Navigator.of(context).pop();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => EditorScreen(draft: d)),
     );
@@ -242,12 +249,13 @@ class _InfoScreenState extends State<InfoScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               children: [
-                const Row(children: [
-                  Expanded(child: StepBar(step: 3)),
-                  SizedBox(width: 12),
-                  Text('الخطوة 3 من 3',
-                      style: TextStyle(fontSize: 13, color: kMuted)),
-                ]),
+                if (!widget.editing)
+                  const Row(children: [
+                    Expanded(child: StepBar(step: 3)),
+                    SizedBox(width: 12),
+                    Text('الخطوة 3 من 3',
+                        style: TextStyle(fontSize: 13, color: kMuted)),
+                  ]),
                 const SizedBox(height: 16),
                 _eye('اسم المدرسة', _school, h.school, (v) => h.school = v,
                     hint: 'مثلاً: متوسطة الباسقات للبنين (اختياري)'),
@@ -456,8 +464,8 @@ class _InfoScreenState extends State<InfoScreen> {
           ),
           BottomActions(children: [
             BigButton(
-              label: 'متابعة إلى الأسئلة',
-              icon: Icons.arrow_back,
+              label: widget.editing ? 'حفظ والعودة' : 'متابعة إلى الأسئلة',
+              icon: widget.editing ? Icons.check : Icons.arrow_back,
               onPressed: _next,
             ),
           ]),

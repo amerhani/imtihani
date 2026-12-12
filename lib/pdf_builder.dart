@@ -158,7 +158,13 @@ class PdfBuilder {
     for (final q in draft.questions) {
       final brs = <_Br>[];
       for (final b in q.branches) {
-        final qs = List<Question>.of(b.picked);
+        final qs = b.picked
+            .where((x) =>
+                x.text.trim().isNotEmpty ||
+                x.options.any((o) => o.trim().isNotEmpty) ||
+                x.image != null ||
+                (x.table != null && x.table!.isNotEmpty))
+            .toList();
         if (shuffled) qs.shuffle(rnd);
         final items = <_Item>[];
         for (final item in qs) {
@@ -705,6 +711,7 @@ class PdfBuilder {
 
   List<pw.Widget> _branchItems(_Br b, pw.TextStyle base) {
     if (b.items.isEmpty) {
+      if (b.instruction.isNotEmpty) return const [];
       return [_t(en ? '(No questions in this part)' : '(لم تُكتب أسئلة لهذا الفرع)',
           style: base)];
     }

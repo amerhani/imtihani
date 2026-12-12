@@ -21,7 +21,9 @@ class StartScreen extends StatelessWidget {
       return;
     }
     d.autoMarks = false;
-    d.questions = [ExamQuestion()];
+    d.questions = [
+      ExamQuestion(branches: [Branch(type: QType.free)])
+    ];
     d.customTitle = d.isEn ? 'First Month Exam' : 'امتحان الشهر الأول';
     d.totalMarks = 100;
     d.minutes = 120;
