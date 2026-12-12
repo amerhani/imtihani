@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 import 'info_screen.dart';
+import 'templates_screen.dart';
 
 /// الخطوة 2: كيف تبدأ؟ ورقة فارغة أو قالب تجريبي.
 class StartScreen extends StatelessWidget {
@@ -14,66 +15,21 @@ class StartScreen extends StatelessWidget {
 
   void _go(BuildContext context, {required bool sample}) {
     final d = draft;
+    if (sample) {
+      Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => TemplatesScreen(draft: d)));
+      return;
+    }
     d.autoMarks = false;
-    d.questions = sample ? _sample(d) : [ExamQuestion()];
-    for (final q in d.questions) {
-      for (final b in q.branches) {
-        if (!sample) b.marks = 0;
-      }
+    d.questions = [ExamQuestion()];
+    d.customTitle = d.isEn ? 'First Month Exam' : 'امتحان الشهر الأول';
+    d.totalMarks = 100;
+    d.minutes = 120;
+    for (final b in d.questions.first.branches) {
+      b.marks = 0;
     }
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => InfoScreen(draft: d)));
-  }
-
-  List<ExamQuestion> _sample(ExamDraft d) {
-    Question q(QType t, String text,
-            {List<String> options = const [], int correct = 0, String answer = ''}) =>
-        Question(
-            id: newId(),
-            text: text,
-            type: t,
-            subject: d.subject,
-            options: options,
-            correct: correct,
-            answer: answer);
-    if (d.isEn) {
-      return [
-        ExamQuestion(title: 'Q1', branches: [
-          Branch(type: QType.mcq, marks: 4, picked: [
-            q(QType.mcq, 'The capital of Iraq is:',
-                options: ['Baghdad', 'Basra', 'Mosul', 'Erbil']),
-          ]),
-        ]),
-        ExamQuestion(branches: [
-          Branch(type: QType.trueFalse, marks: 3, picked: [
-            q(QType.trueFalse, 'The sun rises in the west.', answer: 'خطأ'),
-          ]),
-        ]),
-        ExamQuestion(branches: [
-          Branch(type: QType.fillBlank, marks: 3, picked: [
-            q(QType.fillBlank, 'Shatt al-Arab is located in ........'),
-          ]),
-        ]),
-      ];
-    }
-    return [
-      ExamQuestion(branches: [
-        Branch(type: QType.mcq, marks: 4, picked: [
-          q(QType.mcq, 'عاصمة العراق هي:',
-              options: ['بغداد', 'البصرة', 'الموصل', 'أربيل']),
-        ]),
-      ]),
-      ExamQuestion(branches: [
-        Branch(type: QType.trueFalse, marks: 3, picked: [
-          q(QType.trueFalse, 'تشرق الشمس من الغرب.', answer: 'خطأ'),
-        ]),
-      ]),
-      ExamQuestion(branches: [
-        Branch(type: QType.fillBlank, marks: 3, picked: [
-          q(QType.fillBlank, 'يقع شط العرب في مدينة ........'),
-        ]),
-      ]),
-    ];
   }
 
   Widget _card(BuildContext context, String title, String sub, IconData icon,

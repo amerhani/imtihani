@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/header_editor.dart';
 import 'design_screen.dart';
 import 'editor_screen.dart';
 
@@ -15,26 +19,8 @@ const _grades = [
   'الخامس إعدادي',
   'السادس إعدادي',
 ];
-const _gradesEn = [
-  'First Intermediate',
-  'Second Intermediate',
-  'Third Intermediate',
-  'Fourth Preparatory',
-  'Fifth Preparatory',
-  'Sixth Preparatory',
-];
-const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي', 'ملزمة'];
 
-/// قوالب جاهزة: (الدرجة، الزمن بالدقائق) لكل نوع.
-const _kindDefaults = {
-  'يومي': (10, 15),
-  'شهري': (25, 45),
-  'نصف السنة': (50, 60),
-  'نهائي': (100, 120),
-  'ملزمة': (100, 0),
-};
-
-/// الخطوة 1: معلومات الورقة وترويستها (كل جزء من الترويسة اختياري).
+/// الخطوة 3: معلومات الورقة. لكل حقل عين لإظهاره أو إخفائه في الورقة.
 class InfoScreen extends StatefulWidget {
   const InfoScreen({super.key, required this.draft});
 
@@ -45,75 +31,211 @@ class InfoScreen extends StatefulWidget {
 }
 
 class _InfoScreenState extends State<InfoScreen> {
-  late final TextEditingController _subject;
-  late final TextEditingController _total;
-  late final TextEditingController _minutes;
-  late final TextEditingController _otherGrade;
-  late final TextEditingController _course;
-  late final TextEditingController _teacherTitle;
-  late bool _customGrade;
-
   ExamDraft get d => widget.draft;
+  HeaderOptions get h => d.header;
+
+  late final TextEditingController _school;
+  late final TextEditingController _title;
+  late final TextEditingController _grade;
+  late final TextEditingController _subject;
+  late final TextEditingController _course;
+  late final TextEditingController _year;
+  late final TextEditingController _minutes;
+  late final TextEditingController _total;
+  late final TextEditingController _teacher;
+  late final TextEditingController _principal;
+  late final TextEditingController _ministry;
+  late final TextEditingController _directorate;
+  late final TextEditingController _teacherTitle;
+  late final TextEditingController _note;
+  bool _print = false;
 
   @override
   void initState() {
     super.initState();
+    _school = TextEditingController(text: d.school);
+    _title = TextEditingController(text: d.titleText);
+    _grade = TextEditingController(text: d.grade);
     _subject = TextEditingController(text: d.subject);
-    _total = TextEditingController(text: '${d.totalMarks}');
-    _minutes = TextEditingController(text: '${d.minutes}');
     _course = TextEditingController(text: d.course);
+    _year = TextEditingController(text: d.year);
+    _minutes = TextEditingController(text: '${d.minutes}');
+    _total = TextEditingController(text: '${d.totalMarks}');
+    _teacher = TextEditingController(text: d.teacherName);
+    _principal = TextEditingController(text: d.principalName);
+    _ministry = TextEditingController(text: d.ministry);
+    _directorate = TextEditingController(text: d.directorate);
     _teacherTitle = TextEditingController(text: d.teacherTitle);
-    _customGrade = !_grades.contains(d.grade);
-    _otherGrade = TextEditingController(text: _customGrade ? d.grade : '');
+    _note = TextEditingController(text: h.note);
   }
 
   @override
   void dispose() {
-    _subject.dispose();
-    _total.dispose();
-    _minutes.dispose();
-    _otherGrade.dispose();
-    _course.dispose();
-    _teacherTitle.dispose();
+    for (final c in [
+      _school, _title, _grade, _subject, _course, _year, _minutes, _total,
+      _teacher, _principal, _ministry, _directorate, _teacherTitle, _note,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  void _apply() {
+    d
+      ..school = _school.text.trim()
+      ..customTitle = _title.text.trim()
+      ..grade = _grade.text.trim()
+      ..subject = _subject.text.trim()
+      ..course = _course.text.trim()
+      ..year = _year.text.trim()
+      ..minutes = int.tryParse(_minutes.text.trim()) ?? d.minutes
+      ..totalMarks = int.tryParse(_total.text.trim()) ?? d.totalMarks
+      ..teacherName = _teacher.text.trim()
+      ..principalName = _principal.text.trim()
+      ..ministry = _ministry.text.trim()
+      ..directorate = _directorate.text.trim()
+      ..teacherTitle = _teacherTitle.text.trim();
+    h.note = _note.text.trim();
+  }
+
   void _next() {
-    final total = int.tryParse(_total.text.trim());
-    final minutes = int.tryParse(_minutes.text.trim());
     if (_subject.text.trim().isEmpty) {
       snack(context, 'اكتب اسم المادة.');
       return;
     }
+    final total = int.tryParse(_total.text.trim());
     if (total == null || total < 1) {
-      snack(context, 'اكتب الدرجة الكلية كرقم صحيح أكبر من صفر.');
+      snack(context, 'اكتب الدرجة الكلية كرقم أكبر من صفر.');
       return;
     }
-    if (minutes == null || minutes < 1) {
-      snack(context, 'اكتب زمن الامتحان بالدقائق.');
-      return;
-    }
-    if (_customGrade && _otherGrade.text.trim().isEmpty) {
-      snack(context, 'اكتب اسم الصف.');
-      return;
-    }
-    d
-      ..subject = _subject.text.trim()
-      ..totalMarks = total
-      ..minutes = minutes
-      ..course = _course.text.trim()
-      ..teacherTitle = _teacherTitle.text.trim();
-    if (_customGrade) d.grade = _otherGrade.text.trim();
+    _apply();
     if (d.autoMarks) d.redistribute();
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => EditorScreen(draft: d)),
     );
   }
 
+  Future<void> _pickLogo() async {
+    final state = context.read<AppState>();
+    final src = await askImageSource(context);
+    if (src == null || !mounted) return;
+    try {
+      final x = await ImagePicker().pickImage(
+          source: src, maxWidth: 400, maxHeight: 400, imageQuality: 85);
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 1500000) {
+        snack(context, 'الصورة كبيرة جداً. اختر صورة أصغر من 1.5 ميغابايت.');
+        return;
+      }
+      await state.setLogo(base64Encode(bytes));
+      setState(() => h.logo = true);
+    } catch (e) {
+      if (mounted) snack(context, 'تعذّر فتح الصورة: $e');
+    }
+  }
+
+  Widget _eye(String label, TextEditingController c, bool shown,
+      ValueChanged<bool> on,
+      {String? hint,
+      TextInputType? type,
+      List<String>? options,
+      String? help}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(fontSize: 13, color: kMuted)),
+        const SizedBox(height: 4),
+        TextField(
+          controller: c,
+          keyboardType: type,
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: IconButton(
+              tooltip: 'إظهار/إخفاء في الورقة',
+              icon: Icon(shown ? Icons.visibility : Icons.visibility_off,
+                  color: shown ? kTeal : kMuted),
+              onPressed: () => setState(() => on(!shown)),
+            ),
+            suffixIcon: options == null
+                ? null
+                : PopupMenuButton<String>(
+                    icon: const Icon(Icons.arrow_drop_down),
+                    onSelected: (v) => setState(() => c.text = v),
+                    itemBuilder: (_) => [
+                      for (final o in options)
+                        PopupMenuItem(value: o, child: Text(o)),
+                    ],
+                  ),
+          ),
+        ),
+        if (help != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(help,
+                style: const TextStyle(fontSize: 12, color: kMuted)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _card(List<Widget> children) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kLine),
+        ),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+
+  Widget _logoCard() {
+    final logo = context.watch<AppState>().logoB64;
+    return _card([
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('شعار المدرسة',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Text('اختياري، يظهر أعلى الورقة',
+                style: TextStyle(fontSize: 12, color: kMuted)),
+          ]),
+        ),
+        if (logo != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Image.memory(base64Decode(logo),
+                width: 44, height: 44, fit: BoxFit.contain),
+          ),
+        if (logo != null)
+          Switch(value: h.logo, onChanged: (v) => setState(() => h.logo = v)),
+        FilledButton.tonalIcon(
+          onPressed: _pickLogo,
+          icon: const Icon(Icons.add_photo_alternate_outlined, size: 18),
+          label: Text(logo == null ? 'إضافة' : 'تغيير'),
+        ),
+      ]),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('معلومات الورقة')),
+      appBar: AppBar(
+        title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('معلومات الورقة',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('كلها قابلة للتعديل لاحقاً',
+                  style: TextStyle(fontSize: 12, color: kMuted)),
+            ]),
+      ),
       body: Column(
         children: [
           Expanded(
@@ -126,191 +248,35 @@ class _InfoScreenState extends State<InfoScreen> {
                   Text('الخطوة 3 من 3',
                       style: TextStyle(fontSize: 13, color: kMuted)),
                 ]),
-                const SizedBox(height: 14),
-                const Text('معلومات الورقة',
-                    style:
-                        TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 16),
-                const Text('لغة الورقة',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  Pill(
-                    label: 'العربية',
-                    selected: !d.isEn,
-                    onTap: () => setState(() {
-                      d.lang = 'ar';
-                      if (_subject.text.trim() == 'English') {
-                        _subject.text = 'الرياضيات';
-                      }
-                    }),
-                  ),
-                  Pill(
-                    label: 'English',
-                    selected: d.isEn,
-                    onTap: () => setState(() {
-                      d.lang = 'en';
-                      if (_subject.text.trim() == 'الرياضيات') {
-                        _subject.text = 'English';
-                      }
-                    }),
-                  ),
-                ]),
-                if (d.isEn)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                        'الورقة ستُطبع بالإنكليزية من اليسار إلى اليمين، فاكتب الأسئلة بالإنكليزية.',
-                        style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
-                  ),
-                const SizedBox(height: 14),
-                LabeledField(label: 'المادة', controller: _subject),
-                const SizedBox(height: 14),
-                const Text('الصف',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (var gi = 0; gi < _grades.length; gi++)
-                    Pill(
-                      label: d.isEn ? _gradesEn[gi] : _grades[gi],
-                      selected: !_customGrade && d.grade == _grades[gi],
-                      onTap: () => setState(() {
-                        _customGrade = false;
-                        d.grade = _grades[gi];
-                      }),
-                    ),
-                  Pill(
-                    label: 'صف آخر',
-                    selected: _customGrade,
-                    onTap: () => setState(() => _customGrade = true),
-                  ),
-                ]),
-                if (_customGrade) ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _otherGrade,
-                    decoration: const InputDecoration(hintText: 'اسم الصف'),
-                  ),
-                ],
-                const SizedBox(height: 14),
-                const Text('نوع الامتحان',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final k in _kinds)
-                    Pill(
-                      label: k,
-                      selected: d.kind == k,
-                      onTap: () => setState(() {
-                        d.kind = k;
-                        final t = _kindDefaults[k];
-                        if (t != null) {
-                          _total.text = '${t.$1}';
-                          _minutes.text = '${t.$2 == 0 ? 1 : t.$2}';
-                        }
-                        // الملزمة بلا درجة ولا زمن ولا بيانات طالب.
-                        final hand = k == 'ملزمة';
-                        d.header
-                          ..marks = !hand
-                          ..time = !hand
-                          ..studentName = !hand
-                          ..section = !hand
-                          ..instruction = !hand;
-                      }),
-                    ),
-                ]),
-                const SizedBox(height: 14),
-                SwitchRow(
-                  title: 'الإجابة على ورقة الأسئلة نفسها',
-                  subtitle: d.answerOnPaper
-                      ? 'تُترك أسطر وفراغات للإجابة تحت الأسئلة.'
-                      : 'ورقة إجابة منفصلة: لا تُترك أسطر ولا فراغات.',
-                  value: d.answerOnPaper,
-                  onChanged: (v) => setState(() => d.answerOnPaper = v),
-                ),
-                const SizedBox(height: 14),
-                const Text('نموذج الورقة',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  Pill(
-                    label: 'نموذج A',
-                    selected: !d.twoModels && d.model == 'A',
-                    onTap: () => setState(() {
-                      d.twoModels = false;
-                      d.model = 'A';
-                    }),
-                  ),
-                  Pill(
-                    label: 'نموذج B',
-                    selected: !d.twoModels && d.model == 'B',
-                    onTap: () => setState(() {
-                      d.twoModels = false;
-                      d.model = 'B';
-                    }),
-                  ),
-                  Pill(
-                    label: 'A و B معاً',
-                    selected: d.twoModels,
-                    onTap: () => setState(() => d.twoModels = true),
-                  ),
-                ]),
+                _eye('اسم المدرسة', _school, h.school, (v) => h.school = v,
+                    hint: 'مثلاً: متوسطة الباسقات للبنين (اختياري)'),
+                _eye('عنوان الامتحان', _title, h.title, (v) => h.title = v),
+                _eye('المرحلة والصف', _grade, h.grade, (v) => h.grade = v,
+                    options: _grades),
+                _eye('المادة', _subject, h.subject, (v) => h.subject = v),
+                _eye('الكورس / الدور', _course, h.course, (v) => h.course = v,
+                    hint: 'الكورس الأول'),
+                _eye('السنة الدراسية', _year, h.year, (v) => h.year = v),
+                _eye('المدة (بالدقائق)', _minutes, h.time, (v) => h.time = v,
+                    type: TextInputType.number),
+                _eye('الدرجة الكلية', _total, h.marks, (v) => h.marks = v,
+                    type: TextInputType.number),
+                _eye('اسم المعلّم', _teacher, h.teacher, (v) => h.teacher = v,
+                    hint: 'يظهر أسفل الورقة (اختياري)'),
+                _eye('اسم مدير المدرسة', _principal, h.principal,
+                    (v) => h.principal = v,
+                    hint: 'يظهر أسفل الورقة (اختياري)'),
+                _eye('الوزارة', _ministry, h.ministry, (v) => h.ministry = v),
+                _eye('المديرية', _directorate, h.directorate,
+                    (v) => h.directorate = v,
+                    hint: 'المديرية العامة لتربية البصرة'),
                 const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('تظهر علامة النموذج (A أو B) في أعلى الورقة.',
-                      style: TextStyle(fontSize: 13, color: kMuted)),
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text('صفة المعلّم في الورقة',
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                 ),
-                const SizedBox(height: 14),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: LabeledField(
-                      label: 'الدرجة الكلية',
-                      controller: _total,
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: LabeledField(
-                      label: 'الزمن (دقيقة)',
-                      controller: _minutes,
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 14),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: LabeledField(
-                      label: 'الكورس / الدور',
-                      controller: _course,
-                      hint: 'الكورس الأول',
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: IconButton(
-                      tooltip: 'إظهار/إخفاء في الورقة',
-                      icon: Icon(
-                          d.header.course
-                              ? Icons.visibility
-                              : Icons.visibility_off,
-                          color: d.header.course ? kTeal : kMuted),
-                      onPressed: () =>
-                          setState(() => d.header.course = !d.header.course),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 14),
-                const Text('صفة المعلّم أسفل الورقة',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final t in const [
                     'مدرس المادة',
@@ -330,58 +296,161 @@ class _InfoScreenState extends State<InfoScreen> {
                   controller: _teacherTitle,
                   onChanged: (_) => setState(() {}),
                 ),
-                const SizedBox(height: 14),
-                const Text('الأسئلة الاختيارية',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Row(children: [
-                  const Expanded(
-                    child: Text('أجب عن عدد محدد من الأسئلة (0 = الكل)',
-                        style: TextStyle(fontSize: 14, color: kMuted)),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: d.answerCount > 0
-                        ? () => setState(() => d.answerCount--)
-                        : null,
-                  ),
-                  Text(d.answerCount == 0 ? 'الكل' : '${d.answerCount}',
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800)),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () => setState(() => d.answerCount++),
+                SwitchRow(
+                  title: 'سطر اسم الطالب والشعبة',
+                  value: h.studentName,
+                  onChanged: (v) => setState(() {
+                    h.studentName = v;
+                    h.section = v;
+                  }),
+                ),
+                const SizedBox(height: 8),
+                _logoCard(),
+                _card([
+                  const Text('الأسئلة الاختيارية',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Row(children: [
+                    const Expanded(
+                      child: Text('أجب عن عدد محدد من الأسئلة',
+                          style: TextStyle(fontSize: 14, color: kMuted)),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: d.answerCount > 0
+                          ? () => setState(() => d.answerCount--)
+                          : null,
+                    ),
+                    Text(d.answerCount == 0 ? 'الكل' : '${d.answerCount}',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800)),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () => setState(() => d.answerCount++),
+                    ),
+                  ]),
+                  LabeledField(
+                    label: 'ملاحظة أعلى الأسئلة',
+                    controller: _note,
+                    hint: 'مثلاً: الإجابة على الورقة نفسها',
                   ),
                 ]),
-                const SizedBox(height: 10),
-                const Text('أرقام الأسئلة والدرجات',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                SegmentBar(
-                  labels: const ['حسب اللغة', 'عربية ٣٢١', 'إنكليزية 321'],
-                  index: d.digits == 'ar' ? 1 : d.digits == 'en' ? 2 : 0,
-                  onChanged: (v) => setState(
-                      () => d.digits = v == 1 ? 'ar' : v == 2 ? 'en' : ''),
-                ),
-                const SizedBox(height: 16),
+                _card([
+                  const Text('لغة الورقة والأرقام',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    Pill(
+                        label: 'العربية',
+                        selected: !d.isEn,
+                        onTap: () => setState(() => d.lang = 'ar')),
+                    Pill(
+                        label: 'English',
+                        selected: d.isEn,
+                        onTap: () => setState(() => d.lang = 'en')),
+                  ]),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                        'اللغة تغيّر عناوين الورقة واتجاهها وترقيمها، وتبقى النصوص المخصصة محفوظة.',
+                        style:
+                            TextStyle(fontSize: 12, color: kMuted, height: 1.6)),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('أرقام الأسئلة والدرجات والصفحات',
+                      style:
+                          TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  SegmentBar(
+                    labels: const ['حسب اللغة', 'عربية ٣٢١', 'إنكليزية 321'],
+                    index: d.digits == 'ar' ? 1 : d.digits == 'en' ? 2 : 0,
+                    onChanged: (v) => setState(
+                        () => d.digits = v == 1 ? 'ar' : v == 2 ? 'en' : ''),
+                  ),
+                ]),
                 BigButton(
                   label: 'تصميم الورقة والخطوط والتذييل',
                   icon: Icons.palette_outlined,
                   outlined: true,
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => DesignScreen(draft: d))),
+                  onPressed: () {
+                    _apply();
+                    Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => DesignScreen(draft: d)));
+                  },
                 ),
-                const SizedBox(height: 24),
-                const Text('ترويسة الورقة',
-                    style:
-                        TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const Text(
-                    'كل جزء اختياري: أوقف ما لا تريده، أو أضف الشعار واسم المديرية.',
-                    style: TextStyle(fontSize: 14, color: kMuted, height: 1.6)),
                 const SizedBox(height: 12),
-                HeaderEditor(draft: d, onChanged: () {}),
+                _card([
+                  InkWell(
+                    onTap: () => setState(() => _print = !_print),
+                    child: Row(children: [
+                      const Expanded(
+                        child: Text('خيارات الطباعة والترقيم',
+                            style: TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800)),
+                      ),
+                      Icon(_print ? Icons.expand_less : Icons.expand_more,
+                          color: kTeal),
+                    ]),
+                  ),
+                  if (_print) ...[
+                    SwitchRow(
+                      title: 'A4 واحدة',
+                      subtitle: 'يصغّر الخط تلقائياً ليتسع الامتحان في صفحة.',
+                      value: d.fitOnePage,
+                      onChanged: (v) => setState(() => d.fitOnePage = v),
+                    ),
+                    SwitchRow(
+                      title: 'الإجابة على ورقة الأسئلة نفسها',
+                      subtitle: 'تُترك أسطر وفراغات للإجابة تحت الأسئلة.',
+                      value: d.answerOnPaper,
+                      onChanged: (v) => setState(() => d.answerOnPaper = v),
+                    ),
+                    SwitchRow(
+                      title: 'بسم الله الرحمن الرحيم',
+                      value: d.design.bismillah,
+                      onChanged: (v) => setState(() => d.design.bismillah = v),
+                    ),
+                    SwitchRow(
+                      title: 'إطار حول الصفحة',
+                      value: d.design.border,
+                      onChanged: (v) => setState(() => d.design.border = v),
+                    ),
+                    SwitchRow(
+                      title: 'خط فاصل بين الأسئلة',
+                      value: d.design.separator,
+                      onChanged: (v) => setState(() => d.design.separator = v),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('نموذج الورقة',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      Pill(
+                        label: 'A',
+                        selected: !d.twoModels && d.model == 'A',
+                        onTap: () => setState(() {
+                          d.twoModels = false;
+                          d.model = 'A';
+                        }),
+                      ),
+                      Pill(
+                        label: 'B',
+                        selected: !d.twoModels && d.model == 'B',
+                        onTap: () => setState(() {
+                          d.twoModels = false;
+                          d.model = 'B';
+                        }),
+                      ),
+                      Pill(
+                        label: 'A و B معاً',
+                        selected: d.twoModels,
+                        onTap: () => setState(() => d.twoModels = true),
+                      ),
+                    ]),
+                  ],
+                ]),
               ],
             ),
           ),
