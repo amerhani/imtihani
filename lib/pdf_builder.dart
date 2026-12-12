@@ -41,8 +41,13 @@ class _Q {
 
 /// يبني ملف PDF للامتحان: نموذج A، ونموذج B (إن طُلب)، وصفحات الإجابات (إن طُلبت).
 class PdfBuilder {
-  PdfBuilder(this.draft,
-      {required this.fontPt, this.logoB64, this.fitted = false});
+  PdfBuilder(ExamDraft draft,
+      {required double fontPt,
+      this.logoB64,
+      this.fitted = false,
+      bool exact = false})
+      : draft = draft,
+        fontPt = exact ? fontPt : fontPt + draft.design.fontAdj;
 
   /// true عندما حُسب الخط مسبقاً ولا حاجة لإعادة القياس.
   final bool fitted;
@@ -183,11 +188,7 @@ class PdfBuilder {
   Future<int> _countExamPages() async {
     await _loadFonts();
     final doc = pw.Document(
-      theme: pw.ThemeData.withFont(
-        base: _regular,
-        bold: _bold,
-        fontFallback: [_symbols, _symbolsBold],
-      ),
+      theme: _theme(),
     );
     doc.addPage(_examPage(_questions(draft.model == 'B'), draft.twoModels ? 'A' : draft.model));
     final bytes = await doc.save();
@@ -200,13 +201,13 @@ class PdfBuilder {
       // نصغّر الخط نصف نقطة في كل مرة حتى تتسع الورقة (نموذج واحد) في صفحة.
       var fp = fontPt;
       while (fp > 8.0) {
-        final n = await PdfBuilder(draft, fontPt: fp, logoB64: logoB64)
+        final n = await PdfBuilder(draft, fontPt: fp, logoB64: logoB64, exact: true)
             ._countExamPages();
         if (n <= 1) break;
         fp -= 0.5;
       }
       if (fp != fontPt) {
-        return PdfBuilder(draft, fontPt: fp, logoB64: logoB64, fitted: true)
+        return PdfBuilder(draft, fontPt: fp, logoB64: logoB64, fitted: true, exact: true)
             .build();
       }
     }
@@ -214,11 +215,7 @@ class PdfBuilder {
     final doc = pw.Document(
       title: _title,
       author: draft.school,
-      theme: pw.ThemeData.withFont(
-        base: _regular,
-        bold: _bold,
-        fontFallback: [_symbols, _symbolsBold],
-      ),
+      theme: _theme(),
     );
     if (draft.twoModels) {
       doc.addPage(_examPage(_questions(false), 'A'));
@@ -241,15 +238,70 @@ class PdfBuilder {
 
   // ------------------------------------------------------------------ pages
 
+  pw.ThemeData _theme() {
+    final t = pw.ThemeData.withFont(
+      base: _regular,
+      bold: _bold,
+      fontFallback: [_symbols, _symbolsBold],
+    );
+    final c = _hex(draft.design.textColor, PdfColors.black);
+    return t.copyWith(defaultTextStyle: t.defaultTextStyle.copyWith(color: c));
+  }
+
+  PdfColor _hex(String s, PdfColor fallback) {
+    try {
+      return s.isEmpty ? fallback : PdfColor.fromHex(s);
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  PdfColor? get _accentColor => draft.design.accent.isEmpty
+      ? null
+      : _hex(draft.design.accent, PdfColors.grey200);
+
+  static const _ordinals = [
+    'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس',
+    'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+  ];
+
+  String _qPre(int index) {
+    if (en) return 'Q${index + 1}/';
+    switch (draft.design.numStyle) {
+      case 1:
+        return index < _ordinals.length
+            ? 'السؤال ${_ordinals[index]}:'
+            : 'السؤال ${_n(index + 1)}:';
+      case 2:
+        return 'Q${index + 1}/';
+      default:
+        return 'س${_n(index + 1)}:';
+    }
+  }
+
   pw.MultiPage _examPage(List<_Q> questions, String modelLabel) {
     final h = draft.header;
     final base = pw.TextStyle(fontSize: fontPt, lineSpacing: 2);
     final titleSize = fontPt + const [3.0, 5.0, 7.0][h.scale.clamp(0, 2).toInt()];
     final head = _headerBlock(modelLabel);
+    final ds = draft.design;
     return pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      textDirection: _dir,
-      margin: const pw.EdgeInsets.fromLTRB(36, 24, 36, 28),
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        textDirection: _dir,
+        margin: pw.EdgeInsets.fromLTRB(
+            ds.border ? 42 : 36, ds.border ? 34 : 24, ds.border ? 42 : 36, 28),
+        buildBackground: ds.border
+            ? (ctx) => pw.FullPage(
+                  ignoreMargins: true,
+                  child: pw.Container(
+                    margin: const pw.EdgeInsets.all(16),
+                    decoration: pw.BoxDecoration(
+                        border: pw.Border.all(width: 1.2)),
+                  ),
+                )
+            : null,
+      ),
       maxPages: 40,
       header: (ctx) => ctx.pageNumber == 1
           ? pw.SizedBox()
@@ -273,14 +325,23 @@ class PdfBuilder {
       footer: (ctx) => pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
-          _t(
-              en
-                  ? 'Page ${ctx.pageNumber} of ${ctx.pagesCount}'
-                  : 'صفحة ${_n(ctx.pageNumber)} من ${_n(ctx.pagesCount)}',
-              style: const pw.TextStyle(fontSize: 9)),
+          if (ds.footer.trim().isNotEmpty)
+            _t(ds.footer.trim() + (ds.pageNum ? '   ·   ' : ''),
+                style: const pw.TextStyle(fontSize: 9)),
+          if (ds.pageNum)
+            _t(
+                en
+                    ? 'Page ${ctx.pageNumber} of ${ctx.pagesCount}'
+                    : 'صفحة ${_n(ctx.pageNumber)} من ${_n(ctx.pagesCount)}',
+                style: const pw.TextStyle(fontSize: 9)),
         ],
       ),
       build: (ctx) => [
+        if (ds.bismillah && !en)
+          pw.Center(
+            child: _t('بسم الله الرحمن الرحيم',
+                style: pw.TextStyle(fontSize: fontPt, font: _bold)),
+          ),
         if (head != null)
           head
         else ...[
@@ -305,15 +366,18 @@ class PdfBuilder {
         ...List.generate(
             questions.length, (i) => _questionBlock(i, questions[i], base)),
         pw.SizedBox(height: 10),
-        pw.Center(
-          child: _t(
-              en
-                  ? '~ Do your best, and success will follow ~'
-                  : 'انتهت الأسئلة · مع تمنياتنا لكم بالنجاح والتوفيق',
-              style: pw.TextStyle(fontSize: fontPt - 1, font: _bold)),
-        ),
+        if (ds.closingShow)
+          pw.Center(
+            child: _t(
+                ds.closing.trim().isNotEmpty
+                    ? ds.closing.trim()
+                    : (en
+                        ? '~ Do your best, and success will follow ~'
+                        : 'انتهت الأسئلة · مع تمنياتنا لكم بالنجاح والتوفيق'),
+                style: pw.TextStyle(fontSize: fontPt - 1, font: _bold)),
+          ),
         if (_signatures() != null) ...[
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: ds.closingGap.toDouble() + 4),
           _signatures()!,
         ],
       ],
@@ -548,7 +612,7 @@ class PdfBuilder {
           top: sub ? 4 : 8, bottom: 3, left: en && sub ? 14 : 0),
       padding: pw.EdgeInsets.symmetric(horizontal: en ? 2 : 6, vertical: 2),
       decoration: pw.BoxDecoration(
-        color: shaded ? PdfColor.fromHex('#EAF0FA') : null,
+        color: shaded ? _accentColor : null,
         borderRadius: pw.BorderRadius.circular(3),
       ),
       child: pw.Row(
@@ -578,13 +642,13 @@ class PdfBuilder {
 
   pw.Widget _questionBlock(int index, _Q q, pw.TextStyle base) {
     final children = <pw.Widget>[];
-    if (en && index > 0) {
+    if ((en || draft.design.separator) && index > 0) {
       children.add(pw.Padding(
         padding: const pw.EdgeInsets.only(top: 6),
         child: pw.Divider(thickness: 0.8, height: 2),
       ));
     }
-    final pre = en ? 'Q${index + 1}/' : 'س${_n(index + 1)}:';
+    final pre = _qPre(index);
     if (q.branches.length == 1) {
       final b = q.branches.first;
       if (q.title.isEmpty) {
@@ -678,7 +742,7 @@ class PdfBuilder {
             for (var r = 0; r < t.length; r++)
               pw.TableRow(
                 decoration: r == 0
-                    ? pw.BoxDecoration(color: PdfColor.fromHex('#EAF0FA'))
+                    ? pw.BoxDecoration(color: _accentColor)
                     : null,
                 children: [
                   for (final c in t[r])
@@ -824,7 +888,7 @@ class PdfBuilder {
       children.add(pw.Container(
         margin: const pw.EdgeInsets.only(top: 8, bottom: 3),
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        color: PdfColor.fromHex('#EAF0FA'),
+        color: _accentColor,
         child: _t('${en ? 'Q' : 'س'}${_n(i + 1)} (${_marks(q.marks)})',
             style: pw.TextStyle(fontSize: fontPt, font: _bold)),
       ));

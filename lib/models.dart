@@ -273,6 +273,135 @@ class FillStep {
   final int b;
 }
 
+
+/// تصميم الورقة: قالب وألوان وإطار وترقيم وذيل.
+class PaperDesign {
+  PaperDesign({
+    this.preset = 'modern',
+    this.accent = '#EAF0FA',
+    this.textColor = '#000000',
+    this.fontAdj = 0,
+    this.border = false,
+    this.separator = false,
+    this.bismillah = false,
+    this.numStyle = 0,
+    this.closingShow = true,
+    this.closing = '',
+    this.closingGap = 10,
+    this.pageNum = true,
+    this.footer = '',
+  });
+
+  String preset;
+
+  /// لون تظليل عناوين الأسئلة (فارغ = بلا تظليل).
+  String accent;
+  String textColor;
+
+  /// زيادة أو نقصان بحجم الخط بالنقاط.
+  double fontAdj;
+  bool border;
+  bool separator;
+  bool bismillah;
+
+  /// 0: س١:   1: السؤال الأول:   2: Q1/
+  int numStyle;
+  bool closingShow;
+  String closing;
+  int closingGap;
+  bool pageNum;
+  String footer;
+
+  Map<String, dynamic> toJson() => {
+        'preset': preset,
+        'accent': accent,
+        'textColor': textColor,
+        'fontAdj': fontAdj,
+        'border': border,
+        'separator': separator,
+        'bismillah': bismillah,
+        'numStyle': numStyle,
+        'closingShow': closingShow,
+        'closing': closing,
+        'closingGap': closingGap,
+        'pageNum': pageNum,
+        'footer': footer,
+      };
+
+  factory PaperDesign.fromJson(Map<String, dynamic> j) => PaperDesign(
+        preset: (j['preset'] as String?) ?? 'modern',
+        accent: (j['accent'] as String?) ?? '#EAF0FA',
+        textColor: (j['textColor'] as String?) ?? '#000000',
+        fontAdj: ((j['fontAdj'] as num?) ?? 0).toDouble(),
+        border: (j['border'] as bool?) ?? false,
+        separator: (j['separator'] as bool?) ?? false,
+        bismillah: (j['bismillah'] as bool?) ?? false,
+        numStyle: (j['numStyle'] as int?) ?? 0,
+        closingShow: (j['closingShow'] as bool?) ?? true,
+        closing: (j['closing'] as String?) ?? '',
+        closingGap: (j['closingGap'] as int?) ?? 10,
+        pageNum: (j['pageNum'] as bool?) ?? true,
+        footer: (j['footer'] as String?) ?? '',
+      );
+
+  /// القوالب الجاهزة: الاسم الظاهر ← إعداداتها.
+  static const presetNames = {
+    'modern': 'عصري بسيط',
+    'classic': 'رسمي كلاسيكي',
+    'academic': 'أكاديمي',
+    'ministry': 'وزاري',
+    'colorful': 'ملوّن',
+    'bw': 'أبيض وأسود',
+    'primary': 'ابتدائي',
+  };
+
+  void applyPreset(String p) {
+    final keepFooter = footer;
+    final keepClosing = closing;
+    final n = PaperDesign(preset: p);
+    switch (p) {
+      case 'classic':
+        n.accent = '';
+        n.border = true;
+        n.separator = true;
+        n.bismillah = true;
+        break;
+      case 'academic':
+        n.accent = '#F0F0F0';
+        n.border = true;
+        break;
+      case 'ministry':
+        n.accent = '#E4E4E4';
+        n.border = true;
+        n.bismillah = true;
+        n.separator = true;
+        break;
+      case 'colorful':
+        n.accent = '#DDF1E8';
+        n.textColor = '#16324F';
+        break;
+      case 'bw':
+        n.accent = '';
+        break;
+      case 'primary':
+        n.accent = '#FFF3C4';
+        n.fontAdj = 2;
+        n.border = true;
+        break;
+    }
+    preset = p;
+    accent = n.accent;
+    textColor = n.textColor;
+    fontAdj = n.fontAdj;
+    border = n.border;
+    separator = n.separator;
+    bismillah = n.bismillah;
+    numStyle = n.numStyle;
+    footer = keepFooter;
+    closing = keepClosing;
+  }
+}
+
 /// خيارات ترويسة الورقة: ما يظهر منها وحجمها. كل جزء اختياري.
 class HeaderOptions {
   HeaderOptions();
@@ -381,6 +510,7 @@ class ExamDraft {
     this.autoMarks = true,
     List<ExamQuestion>? questions,
     HeaderOptions? header,
+    PaperDesign? design,
     this.twoModels = true,
     this.withAnswers = true,
     this.lang = 'ar',
@@ -398,6 +528,7 @@ class ExamDraft {
   })  : year = year ?? defaultYear(),
         questions = questions ?? _defaultQuestions(),
         header = header ?? HeaderOptions(),
+        design = design ?? PaperDesign(),
         createdAt = createdAt ?? DateTime.now() {
     if (questions == null) autoDistribute();
   }
@@ -433,6 +564,7 @@ class ExamDraft {
   bool autoMarks;
   List<ExamQuestion> questions;
   HeaderOptions header;
+  PaperDesign design;
   bool twoModels;
   bool withAnswers;
 
@@ -594,6 +726,7 @@ class ExamDraft {
         'autoMarks': autoMarks,
         'questions': questions.map((q) => q.toJson()).toList(),
         'header': header.toJson(),
+        'design': design.toJson(),
         'twoModels': twoModels,
         'withAnswers': withAnswers,
         'lang': lang,
@@ -658,6 +791,9 @@ class ExamDraft {
       header: j['header'] is Map
           ? HeaderOptions.fromJson(
               Map<String, dynamic>.from(j['header'] as Map))
+          : null,
+      design: j['design'] is Map
+          ? PaperDesign.fromJson(Map<String, dynamic>.from(j['design'] as Map))
           : null,
       twoModels: (j['twoModels'] as bool?) ?? true,
       withAnswers: (j['withAnswers'] as bool?) ?? true,

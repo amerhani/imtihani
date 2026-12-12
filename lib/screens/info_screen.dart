@@ -4,6 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/header_editor.dart';
+import 'design_screen.dart';
 import 'editor_screen.dart';
 
 const _grades = [
@@ -363,6 +364,14 @@ class _InfoScreenState extends State<InfoScreen> {
                   index: d.digits == 'ar' ? 1 : d.digits == 'en' ? 2 : 0,
                   onChanged: (v) => setState(
                       () => d.digits = v == 1 ? 'ar' : v == 2 ? 'en' : ''),
+                ),
+                const SizedBox(height: 16),
+                BigButton(
+                  label: 'تصميم الورقة والخطوط والتذييل',
+                  icon: Icons.palette_outlined,
+                  outlined: true,
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => DesignScreen(draft: d))),
                 ),
                 const SizedBox(height: 24),
                 const Text('ترويسة الورقة',

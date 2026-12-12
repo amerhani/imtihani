@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 import 'editor_screen.dart';
+import 'design_screen.dart';
 import 'header_screen.dart';
 import 'preview_screen.dart';
 
@@ -184,7 +185,8 @@ class _DoneScreenState extends State<DoneScreen> {
                 OutlinedButton(
                   onPressed: () async {
                     await Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => HeaderScreen(draft: d)));
+                        builder: (_) => DesignScreen(draft: d)));
+                    _persist();
                     if (mounted) setState(() {});
                   },
                   style: OutlinedButton.styleFrom(
