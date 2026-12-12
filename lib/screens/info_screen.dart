@@ -4,7 +4,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/header_editor.dart';
-import 'questions_screen.dart';
+import 'editor_screen.dart';
 
 const _grades = [
   'الأول متوسط',
@@ -115,9 +115,9 @@ class _InfoScreenState extends State<InfoScreen> {
       ..course = _course.text.trim()
       ..teacherTitle = _teacherTitle.text.trim();
     if (_customGrade) d.grade = _otherGrade.text.trim();
-    d.redistribute();
+    if (d.autoMarks) d.redistribute();
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => QuestionsScreen(draft: d)),
+      MaterialPageRoute(builder: (_) => EditorScreen(draft: d)),
     );
   }
 
@@ -132,9 +132,9 @@ class _InfoScreenState extends State<InfoScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               children: [
                 const Row(children: [
-                  Expanded(child: StepBar(step: 1)),
+                  Expanded(child: StepBar(step: 3)),
                   SizedBox(width: 12),
-                  Text('الخطوة 2 من 3',
+                  Text('الخطوة 3 من 3',
                       style: TextStyle(fontSize: 13, color: kMuted)),
                 ]),
                 const SizedBox(height: 14),
@@ -399,7 +399,7 @@ class _InfoScreenState extends State<InfoScreen> {
           ),
           BottomActions(children: [
             BigButton(
-              label: 'التالي: عدد الأسئلة',
+              label: 'متابعة إلى الأسئلة',
               icon: Icons.arrow_back,
               onPressed: _next,
             ),

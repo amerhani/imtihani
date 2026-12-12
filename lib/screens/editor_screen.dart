@@ -1,0 +1,614 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models.dart';
+import '../state.dart';
+import '../theme.dart';
+import '../util.dart';
+import '../widgets/common.dart';
+import 'done_screen.dart';
+import 'preview_screen.dart';
+import 'question_editor.dart';
+
+const _markPresets = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+
+/// محرر الأسئلة: كل الأسئلة وفروعها وفقراتها في شاشة واحدة (بطاقات).
+class EditorScreen extends StatefulWidget {
+  const EditorScreen({super.key, required this.draft, this.editing = false});
+
+  final ExamDraft draft;
+
+  /// true عند فتحه من ورقة محفوظة: السهم يرجع بدل الانتقال للتصدير.
+  final bool editing;
+
+  @override
+  State<EditorScreen> createState() => _EditorScreenState();
+}
+
+class _EditorScreenState extends State<EditorScreen> {
+  ExamDraft get d => widget.draft;
+  late final AppState _st;
+  Timer? _timer;
+  bool _dirty = false;
+  final Set<Branch> _wordsOpen = {};
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _st = context.read<AppState>();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    if (_dirty) _st.savePaper(d);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// يُستدعى بعد كل تعديل: حفظ تلقائي بعد لحظة.
+  void _touch({bool rebuild = false}) {
+    _dirty = true;
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 700), () {
+      _dirty = false;
+      _st.savePaper(d);
+    });
+    if (rebuild) setState(() {});
+  }
+
+  int get _sum => d.questions.fold<int>(0, (a, q) => a + q.marks);
+
+  void _syncTotal() {
+    final s = _sum;
+    if (s > 0) d.totalMarks = s;
+  }
+
+  bool get _ltr => d.isEn;
+
+  Future<void> _pickMarks(Branch b) async {
+    final custom = TextEditingController(
+        text: b.marks > 0 && !_markPresets.contains(b.marks) ? '${b.marks}' : '');
+    final v = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+            20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text('الدرجة',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in _markPresets)
+              Pill(
+                  label: '$m',
+                  selected: b.marks == m,
+                  onTap: () => Navigator.pop(ctx, m)),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: custom,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(hintText: 'درجة أخرى'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: () {
+                final n = int.tryParse(custom.text.trim());
+                if (n != null && n >= 0) Navigator.pop(ctx, n);
+              },
+              child: const Text('حفظ'),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 0),
+              child: const Text('بلا درجة')),
+        ]),
+      ),
+    );
+    if (v == null) return;
+    setState(() {
+      b.marks = v;
+      d.autoMarks = false;
+      _syncTotal();
+    });
+    _touch();
+  }
+
+  Question _blank(Branch b) => Question(
+      id: newId(), text: '', type: b.type, subject: d.subject);
+
+  Future<void> _addItem(Branch b) async {
+    if (b.type == QType.mcq || b.type == QType.trueFalse) {
+      await _openFull(b, null);
+      return;
+    }
+    setState(() => b.picked.add(_blank(b)));
+    _touch();
+  }
+
+  Future<void> _openFull(Branch b, Question? q) async {
+    final r = await showQuestionEditor(context,
+        existing: q, type: b.type, subject: d.subject, ltr: d.isEn);
+    if (r == null || !mounted) return;
+    setState(() {
+      final i = b.picked.indexWhere((p) => p.id == r.question.id);
+      if (i >= 0) {
+        b.picked[i] = r.question;
+      } else {
+        b.picked.add(r.question);
+      }
+    });
+    _touch();
+  }
+
+  Future<void> _addQuestion() async {
+    final t = await showModalBottomSheet<QType>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('أضف إلى الورقة',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.25,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final t in kPickableTypes)
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, t),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: kInk,
+                        side: const BorderSide(color: kLine),
+                        padding: const EdgeInsets.all(6),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14))),
+                    child: Text(_short(t),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (t == null) return;
+    setState(() => d.questions.add(ExamQuestion(branches: [Branch(type: t)])));
+    _touch();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  String _short(QType t) {
+    switch (t) {
+      case QType.mcq:
+        return 'اختيار من متعدد';
+      case QType.trueFalse:
+        return 'صح / خطأ';
+      case QType.fillBlank:
+        return 'أكمل الفراغ';
+      case QType.explain:
+        return 'علّل / اشرح';
+      case QType.problem:
+        return 'مسألة';
+      case QType.free:
+        return 'نص حر بلا ترقيم';
+    }
+  }
+
+  void _menu(int qi, String v) {
+    final qs = d.questions;
+    setState(() {
+      if (v == 'del') {
+        if (qs.length > 1) qs.removeAt(qi);
+      } else if (v == 'up' && qi > 0) {
+        qs.insert(qi - 1, qs.removeAt(qi));
+      } else if (v == 'down' && qi < qs.length - 1) {
+        qs.insert(qi + 1, qs.removeAt(qi));
+      } else if (v == 'dup') {
+        final copy = ExamQuestion.fromJson(qs[qi].toJson());
+        for (final b in copy.branches) {
+          b.picked = [
+            for (final p in b.picked)
+              Question.fromJson({...p.toJson(), 'id': newId()}),
+          ];
+        }
+        qs.insert(qi + 1, copy);
+      }
+      if (!d.autoMarks) _syncTotal();
+    });
+    _touch();
+  }
+
+  Future<void> _lines(Branch b) async {
+    var n = b.lineCount;
+    final r = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('أسطر الإجابة تحت كل فقرة'),
+          content: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton(
+                onPressed: n > 0 ? () => set(() => n--) : null,
+                icon: const Icon(Icons.remove_circle_outline)),
+            Text('$n',
+                style:
+                    const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            IconButton(
+                onPressed: n < 12 ? () => set(() => n++) : null,
+                icon: const Icon(Icons.add_circle_outline)),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, n),
+                child: const Text('حفظ')),
+          ],
+        ),
+      ),
+    );
+    if (r == null) return;
+    setState(() => b.lines = r);
+    _touch();
+  }
+
+  Future<void> _changeType(int qi, int bi) async {
+    final t = await showModalBottomSheet<QType>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          for (final t in kPickableTypes)
+            ListTile(
+              title: Text(t.label),
+              trailing: d.questions[qi].branches[bi].type == t
+                  ? const Icon(Icons.check, color: kTeal)
+                  : null,
+              onTap: () => Navigator.pop(ctx, t),
+            ),
+        ]),
+      ),
+    );
+    if (t == null) return;
+    setState(() => d.setBranchType(qi, bi, t));
+    _touch();
+  }
+
+  Widget _marksChip(Branch b) => ActionChip(
+        label: Text(b.marks > 0 ? marksLabel(b.marks) : '+ درجة',
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        onPressed: () => _pickMarks(b),
+        backgroundColor: b.marks > 0 ? kTealBg : Colors.white,
+        side: const BorderSide(color: kLine),
+      );
+
+  Widget _small(String label, IconData icon, VoidCallback on) => ActionChip(
+        avatar: Icon(icon, size: 16, color: kTeal),
+        label: Text(label, style: const TextStyle(fontSize: 13)),
+        onPressed: on,
+        backgroundColor: kTealBg,
+        side: BorderSide.none,
+      );
+
+  Widget _branch(int qi, int bi) {
+    final q = d.questions[qi];
+    final b = q.branches[bi];
+    final multi = q.hasBranches;
+    final dir = _ltr ? TextDirection.ltr : TextDirection.rtl;
+    final showWords = b.words.isNotEmpty || _wordsOpen.contains(b);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+          color: kTealBg,
+          borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (multi)
+            Container(
+              margin: const EdgeInsetsDirectional.only(end: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: kTeal, borderRadius: BorderRadius.circular(8)),
+              child: Text(_ltr ? String.fromCharCode(65 + bi) : branchLetter(bi),
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
+            ),
+          if (multi) _marksChip(b),
+          const Spacer(),
+          ActionChip(
+            label: Text(_short(b.type), style: const TextStyle(fontSize: 12)),
+            onPressed: () => _changeType(qi, bi),
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: kLine),
+          ),
+          if (multi)
+            IconButton(
+              tooltip: 'حذف الفرع',
+              icon: const Icon(Icons.close, size: 20, color: kMuted),
+              onPressed: () {
+                setState(() => d.removeBranch(qi, bi));
+                _touch();
+              },
+            ),
+        ]),
+        const SizedBox(height: 6),
+        TextFormField(
+          key: ValueKey('ins-${identityHashCode(b)}'),
+          initialValue: b.instruction,
+          textDirection: dir,
+          onChanged: (v) {
+            b.instruction = v;
+            _touch();
+          },
+          decoration: InputDecoration(
+              hintText: _ltr
+                  ? b.type.instructionEn(b.picked.length)
+                  : b.type.instruction(b.picked.length),
+              isDense: true),
+        ),
+        if (showWords) ...[
+          const SizedBox(height: 8),
+          TextFormField(
+            key: ValueKey('words-${identityHashCode(b)}'),
+            initialValue: b.words,
+            textDirection: dir,
+            onChanged: (v) {
+              b.words = v;
+              _touch();
+            },
+            decoration: const InputDecoration(
+                hintText: 'الكلمات المعطاة (تفصل بينها فاصلة)', isDense: true),
+          ),
+        ],
+        for (var i = 0; i < b.picked.length; i++) _item(b, i, dir),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          _small('نقطة', Icons.add, () => _addItem(b)),
+          _small('فرع', Icons.add, () {
+            setState(() => d.setBranchCount(qi, q.branches.length + 1));
+            if (!d.autoMarks) _syncTotal();
+            _touch();
+          }),
+          _small('أسطر إجابة', Icons.notes, () => _lines(b)),
+          _small('كلمات', Icons.menu_book_outlined, () {
+            setState(() => showWords && b.words.isEmpty
+                ? _wordsOpen.remove(b)
+                : _wordsOpen.add(b));
+          }),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _item(Branch b, int i, TextDirection dir) {
+    final p = b.picked[i];
+    final isMcq = p.type == QType.mcq;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 14, left: 6, right: 6),
+          child: Text(b.type == QType.free ? '•' : '${i + 1}.',
+              style: const TextStyle(
+                  fontWeight: FontWeight.w700, color: kMuted)),
+        ),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextFormField(
+              key: ValueKey('it-${p.id}'),
+              initialValue: p.text,
+              textDirection: dir,
+              minLines: 1,
+              maxLines: 6,
+              onChanged: (v) {
+                p.text = v;
+                _touch();
+              },
+              decoration: InputDecoration(
+                  hintText: b.type == QType.fillBlank
+                      ? 'اكتب الجملة ...... (النقاط للفراغ)'
+                      : 'اكتب نص الفقرة...',
+                  isDense: true),
+            ),
+            if (isMcq && p.options.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(p.options.where((o) => o.trim().isNotEmpty).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: kMuted)),
+              ),
+          ]),
+        ),
+        IconButton(
+          tooltip: 'أدوات: معادلة، صورة، جدول، خيارات',
+          icon: const Icon(Icons.tune, size: 20, color: kTeal),
+          onPressed: () => _openFull(b, p),
+        ),
+        IconButton(
+          tooltip: 'حذف',
+          icon: const Icon(Icons.delete_outline, size: 20, color: kMuted),
+          onPressed: () {
+            setState(() => b.picked.removeAt(i));
+            _touch();
+          },
+        ),
+      ]),
+    );
+  }
+
+  Widget _card(int qi) {
+    final q = d.questions[qi];
+    final single = !q.hasBranches;
+    final free = q.branches.length == 1 && q.branches[0].type == QType.free;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+                color: free ? kMuted : kTeal,
+                borderRadius: BorderRadius.circular(10)),
+            child: Text(free ? 'نص' : (_ltr ? 'Q${qi + 1}' : 'س${qi + 1}'),
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 8),
+          if (single) _marksChip(q.branches[0]),
+          const Spacer(),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert, color: kMuted),
+            onSelected: (v) => _menu(qi, v),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'dup', child: Text('تكرار')),
+              PopupMenuItem(value: 'up', child: Text('نقل للأعلى')),
+              PopupMenuItem(value: 'down', child: Text('نقل للأسفل')),
+              PopupMenuItem(value: 'del', child: Text('حذف')),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey('title-${identityHashCode(q)}'),
+          initialValue: q.title,
+          textDirection: _ltr ? TextDirection.ltr : TextDirection.rtl,
+          onChanged: (v) {
+            q.title = v;
+            _touch();
+          },
+          decoration: InputDecoration(
+              hintText: _ltr
+                  ? 'Question title (e.g. Grammar)'
+                  : 'عنوان السؤال (اختياري، مثل: قواعد)'),
+        ),
+        for (var bi = 0; bi < q.branches.length; bi++) _branch(qi, bi),
+      ]),
+    );
+  }
+
+  void _forward() {
+    _syncTotal();
+    _timer?.cancel();
+    _dirty = false;
+    if (widget.editing) {
+      _st.updatePaper(d);
+      Navigator.of(context).pop();
+      return;
+    }
+    _st.savePaper(d);
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => DoneScreen(draft: d, isNew: true)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sum = _sum;
+    final ok = sum > 0 && sum == d.totalMarks;
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(d.titleText,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const Text('يُحفظ تلقائياً',
+              style: TextStyle(fontSize: 12, color: kMuted)),
+        ]),
+        actions: [
+          IconButton(
+            tooltip: widget.editing ? 'تم' : 'التالي',
+            icon: const Icon(Icons.arrow_forward),
+            onPressed: _forward,
+          ),
+        ],
+      ),
+      body: Column(children: [
+        Container(
+          width: double.infinity,
+          color: kTealBg,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Row(children: [
+            Icon(ok ? Icons.check_circle_outline : Icons.tag,
+                size: 18, color: kTeal),
+            const SizedBox(width: 6),
+            Text(
+                sum == 0
+                    ? 'لم تُحدَّد الدرجات بعد'
+                    : 'مجموع الدرجات: $sum من ${d.totalMarks}',
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: kTeal)),
+            const Spacer(),
+            Text(questionsLabel(d.count),
+                style: const TextStyle(fontSize: 12, color: kMuted)),
+          ]),
+        ),
+        Expanded(
+          child: ListView(
+            controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+            children: [for (var i = 0; i < d.questions.length; i++) _card(i)],
+          ),
+        ),
+        BottomActions(children: [
+          Row(children: [
+            Expanded(
+              child: BigButton(
+                label: 'معاينة A4',
+                icon: Icons.description_outlined,
+                outlined: true,
+                onPressed: () {
+                  _syncTotal();
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => PreviewScreen(draft: d)));
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: BigButton(
+                  label: 'أضف سؤالاً', icon: Icons.add, onPressed: _addQuestion),
+            ),
+          ]),
+        ]),
+      ]),
+    );
+  }
+}

@@ -10,7 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
-import 'fill_screen.dart';
+import 'editor_screen.dart';
 import 'header_screen.dart';
 import 'preview_screen.dart';
 
@@ -150,7 +150,7 @@ class _DoneScreenState extends State<DoneScreen> {
                   onPressed: () async {
                     await Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) =>
-                            FillScreen(draft: d, step: 0, editing: true)));
+                            EditorScreen(draft: d, editing: true)));
                     _persist();
                     if (mounted) setState(() {});
                   },

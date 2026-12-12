@@ -515,7 +515,8 @@ class ExamDraft {
 
   /// في التوزيع اليدوي: الدرجة الكلية = مجموع درجات الفروع.
   void syncTotal() {
-    totalMarks = questions.fold<int>(0, (a, q) => a + q.marks);
+    final s = questions.fold<int>(0, (a, q) => a + q.marks);
+    if (s > 0) totalMarks = s;
   }
 
   void redistribute() {

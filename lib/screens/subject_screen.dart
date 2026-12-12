@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'info_screen.dart';
+import 'start_screen.dart';
 
 /// (الاسم الظاهر، اسم المادة في الورقة، الرمز، ورقة إنكليزية؟)
 const _subjects = <(String, String, String, bool)>[
@@ -64,7 +64,7 @@ class SubjectScreen extends StatelessWidget {
                       draft.subject = s.$2;
                       draft.lang = s.$4 ? 'en' : 'ar';
                       Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => InfoScreen(draft: draft)));
+                          builder: (_) => StartScreen(draft: draft)));
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
