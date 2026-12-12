@@ -292,11 +292,11 @@ class PdfBuilder {
                   style: pw.TextStyle(fontSize: titleSize, font: _bold)),
             ),
         ],
-        if (h.instruction && h.note.trim().isNotEmpty)
+        if (h.instruction && _noteText.isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 3),
             child: pw.Center(
-              child: _t(h.note.trim(),
+              child: _t(_noteText,
                   textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(fontSize: fontPt - 2)),
             ),
@@ -337,7 +337,7 @@ class PdfBuilder {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
       children: [
-        if (t.isNotEmpty) col(en ? 'Prepared by' : 'مدرس المادة', t),
+        if (t.isNotEmpty) col(en ? 'Prepared by' : (draft.teacherTitle.trim().isEmpty ? 'مدرس المادة' : draft.teacherTitle.trim()), t),
         if (pr.isNotEmpty) col(en ? 'School principal' : 'مدير المدرسة', pr),
       ],
     );
@@ -444,6 +444,7 @@ class PdfBuilder {
     final left = <String>[
       if (h.subject) '${en ? 'Subject' : 'المادة'}: ${draft.subject}',
       if (h.grade) '${en ? 'Grade' : 'الصف'}: $_grade',
+      if (h.course && draft.course.trim().isNotEmpty) draft.course.trim(),
       if (h.time)
         en
             ? 'Time: ${draft.minutes} minutes'
@@ -874,7 +875,18 @@ class PdfBuilder {
     }
   }
 
-  String _n(int n) => draft.isEn ? '$n' : n.toString().split('').map((c) {
+  String get _noteText {
+    final parts = <String>[];
+    if (draft.answerCount > 0) {
+      parts.add(en
+          ? 'Answer ${draft.answerCount} of the following questions.'
+          : 'أجب عن ${_n(draft.answerCount)} من الأسئلة الآتية.');
+    }
+    if (draft.header.note.trim().isNotEmpty) parts.add(draft.header.note.trim());
+    return parts.join(' ');
+  }
+
+  String _n(int n) => (draft.digits == 'en' || (draft.digits == '' && draft.isEn)) ? '$n' : n.toString().split('').map((c) {
         final d = int.tryParse(c);
         return d == null ? c : _arabicDigits[d];
       }).join();

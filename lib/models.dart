@@ -307,6 +307,7 @@ class HeaderOptions {
   /// أسماء أسفل الورقة (مدرس المادة ومدير المدرسة).
   bool teacher = true;
   bool year = true;
+  bool course = true;
   bool principal = true;
 
   /// نص الملاحظة التي تظهر أسفل الترويسة (يكتبها المدرس).
@@ -332,6 +333,7 @@ class HeaderOptions {
         'note': note,
         'teacher': teacher,
         'year': year,
+        'course': course,
         'principal': principal,
       };
 
@@ -355,6 +357,7 @@ class HeaderOptions {
     h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
     h.year = (j['year'] as bool?) ?? true;
+    h.course = (j['course'] as bool?) ?? true;
     h.teacher = (j['teacher'] as bool?) ?? true;
     h.principal = (j['principal'] as bool?) ?? true;
     h.note = (j['note'] as String?) ?? HeaderOptions.defaultNote;
@@ -384,6 +387,10 @@ class ExamDraft {
     this.model = 'A',
     this.answerOnPaper = true,
     this.fitOnePage = false,
+    this.course = 'الكورس الأول',
+    this.teacherTitle = 'مدرس المادة',
+    this.answerCount = 0,
+    this.digits = '',
     String? year,
     this.teacherName = '',
     this.principalName = '',
@@ -440,6 +447,18 @@ class ExamDraft {
 
   /// يصغّر الخط والتباعد تلقائياً ليتسع الامتحان في صفحة A4 واحدة.
   bool fitOnePage;
+
+  /// الكورس / الدور (مثل: الكورس الأول).
+  String course;
+
+  /// صفة المدرس أسفل الورقة (مدرس المادة، معلمة ...).
+  String teacherTitle;
+
+  /// أجب عن عدد محدد من الأسئلة (0 = الكل).
+  int answerCount;
+
+  /// أرقام الورقة: ar هندية، en إنكليزية، وفارغ = حسب لغة الورقة.
+  String digits;
 
   /// السنة الدراسية (مثل 2026-2027).
   String year;
@@ -580,6 +599,10 @@ class ExamDraft {
         'model': model,
         'answerOnPaper': answerOnPaper,
         'fitOnePage': fitOnePage,
+        'course': course,
+        'teacherTitle': teacherTitle,
+        'answerCount': answerCount,
+        'digits': digits,
         'year': year,
         'teacherName': teacherName,
         'principalName': principalName,
@@ -641,6 +664,10 @@ class ExamDraft {
       model: (j['model'] as String?) == 'B' ? 'B' : 'A',
       answerOnPaper: (j['answerOnPaper'] as bool?) ?? true,
       fitOnePage: (j['fitOnePage'] as bool?) ?? false,
+      course: (j['course'] as String?) ?? 'الكورس الأول',
+      teacherTitle: (j['teacherTitle'] as String?) ?? 'مدرس المادة',
+      answerCount: (j['answerCount'] as int?) ?? 0,
+      digits: (j['digits'] as String?) ?? '',
       year: j['year'] as String?,
       teacherName: (j['teacherName'] as String?) ?? '',
       principalName: (j['principalName'] as String?) ?? '',

@@ -60,6 +60,8 @@ class _InfoScreenState extends State<InfoScreen> {
   late final TextEditingController _total;
   late final TextEditingController _minutes;
   late final TextEditingController _otherGrade;
+  late final TextEditingController _course;
+  late final TextEditingController _teacherTitle;
   late bool _customGrade;
 
   ExamDraft get d => widget.draft;
@@ -70,6 +72,8 @@ class _InfoScreenState extends State<InfoScreen> {
     _subject = TextEditingController(text: d.subject);
     _total = TextEditingController(text: '${d.totalMarks}');
     _minutes = TextEditingController(text: '${d.minutes}');
+    _course = TextEditingController(text: d.course);
+    _teacherTitle = TextEditingController(text: d.teacherTitle);
     _customGrade = !_grades.contains(d.grade);
     _otherGrade = TextEditingController(text: _customGrade ? d.grade : '');
   }
@@ -80,6 +84,8 @@ class _InfoScreenState extends State<InfoScreen> {
     _total.dispose();
     _minutes.dispose();
     _otherGrade.dispose();
+    _course.dispose();
+    _teacherTitle.dispose();
     super.dispose();
   }
 
@@ -105,7 +111,9 @@ class _InfoScreenState extends State<InfoScreen> {
     d
       ..subject = _subject.text.trim()
       ..totalMarks = total
-      ..minutes = minutes;
+      ..minutes = minutes
+      ..course = _course.text.trim()
+      ..teacherTitle = _teacherTitle.text.trim();
     if (_customGrade) d.grade = _otherGrade.text.trim();
     d.redistribute();
     Navigator.of(context).push(
@@ -116,7 +124,7 @@ class _InfoScreenState extends State<InfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ورقة جديدة')),
+      appBar: AppBar(title: const Text('معلومات الورقة')),
       body: Column(
         children: [
           Expanded(
@@ -126,7 +134,7 @@ class _InfoScreenState extends State<InfoScreen> {
                 const Row(children: [
                   Expanded(child: StepBar(step: 1)),
                   SizedBox(width: 12),
-                  Text('الخطوة 1 من 3',
+                  Text('الخطوة 2 من 3',
                       style: TextStyle(fontSize: 13, color: kMuted)),
                 ]),
                 const SizedBox(height: 14),
@@ -294,6 +302,89 @@ class _InfoScreenState extends State<InfoScreen> {
                     ),
                   ),
                 ]),
+                const SizedBox(height: 14),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                    child: LabeledField(
+                      label: 'الكورس / الدور',
+                      controller: _course,
+                      hint: 'الكورس الأول',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: IconButton(
+                      tooltip: 'إظهار/إخفاء في الورقة',
+                      icon: Icon(
+                          d.header.course
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                          color: d.header.course ? kTeal : kMuted),
+                      onPressed: () =>
+                          setState(() => d.header.course = !d.header.course),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('صفة المعلّم أسفل الورقة',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final t in const [
+                    'مدرس المادة',
+                    'مدرسة المادة',
+                    'معلم',
+                    'معلمة'
+                  ])
+                    Pill(
+                      label: t,
+                      selected: _teacherTitle.text.trim() == t,
+                      onTap: () => setState(() => _teacherTitle.text = t),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                LabeledField(
+                  label: 'أو مسمّى مخصص',
+                  controller: _teacherTitle,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 14),
+                const Text('الأسئلة الاختيارية',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Row(children: [
+                  const Expanded(
+                    child: Text('أجب عن عدد محدد من الأسئلة (0 = الكل)',
+                        style: TextStyle(fontSize: 14, color: kMuted)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: d.answerCount > 0
+                        ? () => setState(() => d.answerCount--)
+                        : null,
+                  ),
+                  Text(d.answerCount == 0 ? 'الكل' : '${d.answerCount}',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w800)),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () => setState(() => d.answerCount++),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                const Text('أرقام الأسئلة والدرجات',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                SegmentBar(
+                  labels: const ['حسب اللغة', 'عربية ٣٢١', 'إنكليزية 321'],
+                  index: d.digits == 'ar' ? 1 : d.digits == 'en' ? 2 : 0,
+                  onChanged: (v) => setState(
+                      () => d.digits = v == 1 ? 'ar' : v == 2 ? 'en' : ''),
+                ),
                 const SizedBox(height: 24),
                 const Text('ترويسة الورقة',
                     style:

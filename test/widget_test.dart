@@ -5,7 +5,7 @@ import 'package:imtihani/main.dart';
 import 'package:imtihani/state.dart';
 
 void main() {
-  testWidgets('الشاشة الرئيسية تظهر وفيها زر ابدأ', (tester) async {
+  testWidgets('الشاشة الرئيسية تظهر وفيها إنشاء جديد', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final state = await AppState.create();
     await tester.pumpWidget(
@@ -15,7 +15,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('ورقة أسئلة جديدة'), findsOneWidget);
-    expect(find.text('ابدأ الآن'), findsOneWidget);
+    expect(find.text('إنشاء جديد'), findsOneWidget);
+    expect(find.text('مستنداتي'), findsOneWidget);
   });
 }
