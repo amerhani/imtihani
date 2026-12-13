@@ -426,6 +426,11 @@ class PdfBuilder {
     );
   }
 
+  /// الصف يتبع اتجاه الصفحة؛ الرياضيات تُكتب دائماً من اليسار لليمين،
+  /// فنعكس ترتيب العناصر في الصفحة العربية لتظهر بالترتيب الصحيح.
+  List<pw.Widget> _ltrKids(List<pw.Widget> kids) =>
+      _dir == pw.TextDirection.rtl ? kids.reversed.toList() : List.of(kids);
+
   List<pw.Widget> _mathKids(List<MNode> nodes, pw.TextStyle st) {
     final fs = st.fontSize ?? fontPt;
     pw.TextStyle small(double k) => st.copyWith(fontSize: fs * k);
@@ -438,9 +443,8 @@ class PdfBuilder {
           ? cur.first
           : pw.Row(
               mainAxisSize: pw.MainAxisSize.min,
-              textDirection: pw.TextDirection.ltr,
               crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: List<pw.Widget>.of(cur)));
+              children: _ltrKids(cur)));
       cur.clear();
     }
 
@@ -498,15 +502,14 @@ class PdfBuilder {
         );
         cur.add(pw.Row(
             mainAxisSize: pw.MainAxisSize.min,
-            textDirection: pw.TextDirection.ltr,
             crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
+            children: _ltrKids([
               if (n.index == 3)
                 pw.Padding(
                     padding: pw.EdgeInsets.only(right: 1, top: fs * 0.1),
                     child: _t('3', style: small(0.6))),
               root,
-            ]));
+            ])));
       } else if (n is MSup) {
         cur.add(pw.Transform.translate(
             offset: PdfPoint(0, fs * 0.38),
