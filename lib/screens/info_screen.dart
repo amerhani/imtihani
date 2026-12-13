@@ -60,6 +60,7 @@ class _InfoScreenState extends State<InfoScreen> {
   late final TextEditingController _directorate;
   late final TextEditingController _teacherTitle;
   late final TextEditingController _note;
+  late final TextEditingController _closing;
   bool _print = false;
 
   @override
@@ -79,10 +80,15 @@ class _InfoScreenState extends State<InfoScreen> {
     _directorate = TextEditingController(text: d.directorate);
     _teacherTitle = TextEditingController(text: d.teacherTitle);
     _note = TextEditingController(text: h.note);
+    _closing = TextEditingController(
+        text: d.design.closing.trim().isNotEmpty
+            ? d.design.closing
+            : _defClosing);
     if (widget.embedded) {
       for (final c in [
         _school, _title, _grade, _subject, _course, _year, _minutes, _total,
         _teacher, _principal, _ministry, _directorate, _teacherTitle, _note,
+        _closing,
       ]) {
         c.addListener(_live);
       }
@@ -99,6 +105,7 @@ class _InfoScreenState extends State<InfoScreen> {
     for (final c in [
       _school, _title, _grade, _subject, _course, _year, _minutes, _total,
       _teacher, _principal, _ministry, _directorate, _teacherTitle, _note,
+      _closing,
     ]) {
       c.dispose();
     }
@@ -121,7 +128,13 @@ class _InfoScreenState extends State<InfoScreen> {
       ..directorate = _directorate.text.trim()
       ..teacherTitle = _teacherTitle.text.trim();
     h.note = _note.text.trim();
+    final c = _closing.text.trim();
+    d.design.closing = c == _defClosing ? '' : c;
   }
+
+  String get _defClosing => d.isEn
+      ? '~ Do your best, and success will follow ~'
+      : 'انتهت الأسئلة · مع تمنياتنا لكم بالنجاح والتوفيق';
 
   void _next() {
     if (_subject.text.trim().isEmpty) {
@@ -280,6 +293,9 @@ class _InfoScreenState extends State<InfoScreen> {
                 _eye('اسم مدير المدرسة', _principal, h.principal,
                     (v) => h.principal = v,
                     hint: 'يظهر أسفل الورقة (اختياري)'),
+                _eye('عبارة الختام', _closing, d.design.closingShow,
+                    (v) => d.design.closingShow = v,
+                    hint: 'تظهر أسفل الأسئلة'),
                 _eye('الوزارة', _ministry, h.ministry, (v) => h.ministry = v),
                 _eye('المديرية', _directorate, h.directorate,
                     (v) => h.directorate = v,

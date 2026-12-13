@@ -42,6 +42,7 @@ class _EditorScreenState extends State<EditorScreen> {
   final _mode = ScriptMode();
   final Map<String, TextEditingController> _ctls = {};
   final Map<String, FocusNode> _fns = {};
+  final Map<Branch, String> _lastItem = {};
   Question? _activeQ;
   Branch? _activeB;
 
@@ -61,6 +62,7 @@ class _EditorScreenState extends State<EditorScreen> {
         f.addListener(() {
           if (!mounted) return;
           if (f.hasFocus) {
+            _lastItem[b] = p.id;
             setState(() {
               _activeQ = p;
               _activeB = b;
@@ -546,6 +548,24 @@ class _EditorScreenState extends State<EditorScreen> {
                 : _wordsOpen.add(b));
           }),
         ]),
+        if (b.picked.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Builder(builder: (_) {
+            final tq = b.picked.firstWhere((x) => x.id == _lastItem[b],
+                orElse: () => b.picked.last);
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: MathPad(
+                target: () => _ctls[tq.id],
+                mode: _mode,
+                imageSet: tq.image != null,
+                onImage: () => _pickImageFor(tq),
+                onTable: () => _tableFor(tq, b, compare: false),
+                onCompare: () => _tableFor(tq, b, compare: true),
+              ),
+            );
+          }),
+        ],
       ]),
     );
   }
@@ -794,16 +814,6 @@ class _EditorScreenState extends State<EditorScreen> {
             children: [for (var i = 0; i < d.questions.length; i++) _card(i)],
           ),
         ),
-        if (_activeQ != null)
-          MathPad(
-            target: () => _ctls[_activeQ!.id],
-            mode: _mode,
-            imageSet: _activeQ!.image != null,
-            onImage: () => _pickImageFor(_activeQ!),
-            onTable: () => _tableFor(_activeQ!, _activeB!, compare: false),
-            onCompare: () => _tableFor(_activeQ!, _activeB!, compare: true),
-          ),
-        if (_activeQ == null)
         BottomActions(children: [
           Row(children: [
             Expanded(
