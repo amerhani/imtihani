@@ -133,6 +133,7 @@ class PdfBuilder {
   late final pw.Font _symbols;
   late final pw.Font _symbolsBold;
   late final pw.Font _bold;
+  late final pw.Font _quran;
 
   Future<void> _loadFonts() async {
     final l = logoB64;
@@ -145,6 +146,7 @@ class PdfBuilder {
     }
     _regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Regular.ttf'));
     _bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Bold.ttf'));
+    _quran = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri.ttf'));
     // خط احتياطي للرموز الرياضية التي لا يحتويها خط القاهرة.
     _symbols = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     _symbolsBold =
@@ -414,8 +416,50 @@ class PdfBuilder {
   }
 
   /// نص عادي، أو نص فيه كسور وجذور وأسس يُرسم بعناصر مرتبة.
+  /// **غامق** و__خط تحته__ داخل النص.
+  pw.Widget _fmtText(String s, pw.TextStyle st) {
+    final spans = <pw.TextSpan>[];
+    var bold = false, under = false;
+    final buf = StringBuffer();
+    void flush() {
+      if (buf.isEmpty) return;
+      spans.add(pw.TextSpan(
+        text: buf.toString(),
+        style: st.copyWith(
+          font: bold ? _bold : null,
+          decoration: under ? pw.TextDecoration.underline : null,
+        ),
+      ));
+      buf.clear();
+    }
+
+    var i = 0;
+    while (i < s.length) {
+      if (s.startsWith('**', i)) {
+        flush();
+        bold = !bold;
+        i += 2;
+      } else if (s.startsWith('__', i)) {
+        flush();
+        under = !under;
+        i += 2;
+      } else {
+        buf.write(s[i]);
+        i++;
+      }
+    }
+    flush();
+    final ar = _arabicChars.hasMatch(s);
+    return pw.RichText(
+      text: pw.TextSpan(text: '', style: st, children: spans),
+      textAlign: _al,
+      textDirection: ar ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+    );
+  }
+
   pw.Widget _rich(String s, pw.TextStyle st) {
     if (!hasMath(s)) {
+      if (s.contains('**') || s.contains('__')) return _fmtText(s, st);
       return _t(s, style: st, textAlign: _al);
     }
     return pw.Wrap(
@@ -971,11 +1015,11 @@ class PdfBuilder {
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
                 _t('﴿ ${it.q.text} ﴾',
-                    style: pw.TextStyle(fontSize: fontPt + 1, font: _bold),
+                    style: pw.TextStyle(fontSize: fontPt + 3, font: _quran),
                     textAlign: pw.TextAlign.center),
                 if (ref.isNotEmpty)
                   _t('[$ref]',
-                      style: pw.TextStyle(fontSize: fontPt - 2),
+                      style: pw.TextStyle(fontSize: fontPt - 2, font: _regular),
                       textAlign: pw.TextAlign.center),
               ]),
         );

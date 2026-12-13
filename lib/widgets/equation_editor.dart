@@ -28,19 +28,20 @@ const _chemKeys = [
 
 /// محرر المعادلات: معاينة حيّة + أزرار كسر/أس/جذر/رموز. يرجع نص المعادلة.
 Future<String?> showEquationEditor(BuildContext context,
-    {String initial = '', bool chem = false}) {
+    {String initial = '', bool chem = false, bool inline = false}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _EqSheet(initial: initial, chem: chem),
+    builder: (_) => _EqSheet(initial: initial, chem: chem, inline: inline),
   );
 }
 
 class _EqSheet extends StatefulWidget {
-  const _EqSheet({required this.initial, required this.chem});
+  const _EqSheet({required this.initial, required this.chem, this.inline = false});
   final String initial;
   final bool chem;
+  final bool inline;
 
   @override
   State<_EqSheet> createState() => _EqSheetState();
@@ -74,6 +75,13 @@ class _EqSheetState extends State<_EqSheet> {
       text: t.replaceRange(a, b, s),
       selection: TextSelection.collapsed(offset: a + (cursor ?? s.length)),
     );
+    if (widget.chem) {
+      final off = _c.selection.baseOffset.clamp(0, _c.text.length);
+      final head = chemFormat(_c.text.substring(0, off));
+      final tail = chemFormat(_c.text.substring(off));
+      _c.value = TextEditingValue(
+          text: head + tail, selection: TextSelection.collapsed(offset: head.length));
+    }
   }
 
   /// يحوّل ما كُتب (أو المحدّد) إلى دليل/أس دفعة واحدة.
@@ -155,12 +163,12 @@ class _EqSheetState extends State<_EqSheet> {
               textDirection: TextDirection.ltr,
               child: TextField(
                 controller: _c,
-                inputFormatters: [ScriptFormatter(_mode)],
+                inputFormatters: [if (chem) ChemFormatter() else ScriptFormatter(_mode)],
                 minLines: 1,
                 maxLines: 3,
                 style: const TextStyle(fontSize: 18),
                 decoration: const InputDecoration(
-                    hintText: 'اكتب المعادلة أو استعمل الأزرار', isDense: true),
+                    hintText: chem ? 'مثال: 2H2 + O2 -> 2H2O  (الأرقام تصير سفلية تلقائياً)' : 'اكتب المعادلة أو استعمل الأزرار', isDense: true),
               ),
             ),
           ),
@@ -238,7 +246,7 @@ class _EqSheetState extends State<_EqSheet> {
                       ? null
                       : () => Navigator.pop(context, _c.text.trim()),
                   icon: const Icon(Icons.check),
-                  label: const Text('حفظ'),
+                  label: Text(widget.inline ? 'إدراج في النص' : 'حفظ'),
                 ),
               ),
             ]),
@@ -253,4 +261,58 @@ class _EqSheetState extends State<_EqSheet> {
         child: ChoiceChip(
             label: Text(l), selected: on, onSelected: (_) => f()),
       );
+}
+
+const _subD = {
+  '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆',
+  '7': '₇', '8': '₈', '9': '₉',
+};
+const _supC = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶',
+  '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻',
+};
+
+/// يحوّل كتابة المعادلة الكيميائية: الأرقام بعد العناصر تصير سفلية،
+/// و-> تصير → و<=> تصير ⇌ و^2+ تصير شحنة عُليا. المعاملات في البداية تبقى كما هي.
+String chemFormat(String s) {
+  var t = s
+      .replaceAll('<=>', '⇌')
+      .replaceAll('<->', '⇌')
+      .replaceAll('->', '→')
+      .replaceAll('=>', '→');
+  // شحنة: ^2+  ^3-  ^+  ^-
+  t = t.replaceAllMapped(RegExp(r'\^(\d*)([+\-])'), (m) {
+    final d = (m.group(1) ?? '').split('').map((c) => _supC[c] ?? c).join();
+    return d + (_supC[m.group(2)!] ?? m.group(2)!);
+  });
+  final b = StringBuffer();
+  for (var i = 0; i < t.length; i++) {
+    final c = t[i];
+    if (_subD.containsKey(c) && i > 0) {
+      final p = t[i - 1];
+      final isLetterOrClose = RegExp(r'[A-Za-z\)\]]').hasMatch(p) || _subD.containsValue(p);
+      if (isLetterOrClose) {
+        b.write(_subD[c]);
+        continue;
+      }
+    }
+    b.write(c);
+  }
+  return b.toString();
+}
+
+class ChemFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    final sel = newValue.selection.isValid
+        ? newValue.selection.extentOffset.clamp(0, newValue.text.length)
+        : newValue.text.length;
+    final head = chemFormat(newValue.text.substring(0, sel));
+    final tail = chemFormat(newValue.text.substring(sel));
+    return TextEditingValue(
+      text: head + tail,
+      selection: TextSelection.collapsed(offset: head.length),
+    );
+  }
 }

@@ -30,7 +30,12 @@ flutter:
     - assets/fonts/Cairo-Bold.ttf
     - assets/fonts/DejaVuSans.ttf
     - assets/fonts/DejaVuSans-Bold.ttf
+    - assets/fonts/Amiri.ttf
+    - assets/quran.json
   fonts:
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri.ttf
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf

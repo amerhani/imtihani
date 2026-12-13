@@ -12,6 +12,8 @@ import '../util.dart';
 import '../widgets/common.dart';
 import '../widgets/equation_editor.dart';
 import '../widgets/math_pad.dart';
+import '../widgets/verse_picker.dart';
+import '../quran.dart';
 import 'design_screen.dart';
 import 'done_screen.dart';
 import 'info_screen.dart';
@@ -616,6 +618,137 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
+  final Map<String, int> _refVer = {};
+
+  Future<void> _pickVerse(Question p) async {
+    await Quran.instance.load();
+    if (!mounted) return;
+    final res = await showModalBottomSheet<List<AyahHit>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const VersePicker(),
+    );
+    if (res == null || res.isEmpty || !mounted) return;
+    final first = res.first;
+    final same = res.every((e) => e.surah == first.surah);
+    final ref = same
+        ? 'سورة ${first.surahName}: ${first.ayah + 1}${res.length > 1 ? '-${res.last.ayah + 1}' : ''}'
+        : res.map((e) => '${e.surahName}: ${e.ayah + 1}').join('، ');
+    final text = res.map((e) => e.text).join(' ');
+    setState(() {
+      p.text = text;
+      p.answer = ref;
+      _refVer[p.id] = (_refVer[p.id] ?? 0) + 1;
+      final c = _ctls[p.id];
+      if (c != null) c.text = text;
+    });
+    _touch();
+  }
+
+  // ---- شريط التنسيق فوق الكيبورد ----
+  bool _harakat = false;
+
+  TextEditingController? get _actC =>
+      _activeQ == null ? null : _ctls[_activeQ!.id];
+
+  void _wrapSel(String l, String r) {
+    final c = _actC;
+    if (c == null) return;
+    final t = c.text;
+    final sel = c.selection;
+    final a = sel.isValid ? sel.start : t.length;
+    final e = sel.isValid ? sel.end : t.length;
+    final mid = t.substring(a, e);
+    c.value = TextEditingValue(
+      text: t.replaceRange(a, e, '$l$mid$r'),
+      selection: mid.isEmpty
+          ? TextSelection.collapsed(offset: a + l.length)
+          : TextSelection(
+              baseOffset: a + l.length, extentOffset: a + l.length + mid.length),
+    );
+  }
+
+  void _putAt(TextEditingController? c, String s) {
+    if (c == null) return;
+    final t = c.text;
+    final sel = c.selection;
+    final a = sel.isValid ? sel.start : t.length;
+    final e = sel.isValid ? sel.end : t.length;
+    c.value = TextEditingValue(
+      text: t.replaceRange(a, e, s),
+      selection: TextSelection.collapsed(offset: a + s.length),
+    );
+  }
+
+  Future<void> _inlineEq(bool chem) async {
+    final c = _actC;
+    final r = await showEquationEditor(context, chem: chem, inline: true);
+    if (r != null && mounted) _putAt(c, r);
+  }
+
+  Widget _fmtBtn(String label, VoidCallback on, {bool strong = false}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: on,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: kTealBg, borderRadius: BorderRadius.circular(10)),
+            child: Text(label,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+                    color: kTeal)),
+          ),
+        ),
+      );
+
+  Widget _fmtBar() {
+    const marks = ['َ', 'ُ', 'ِ', 'ّ', 'ْ', 'ً', 'ٌ', 'ٍ', 'ٰ'];
+    return ExcludeFocus(
+      child: Material(
+        color: Colors.white,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (_harakat)
+            SizedBox(
+              height: 46,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                children: [
+                  for (final m in marks)
+                    _fmtBtn('ـ$m', () => _putAt(_actC, m), strong: true),
+                ],
+              ),
+            ),
+          Container(
+            height: 46,
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: kLine))),
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              children: [
+                _fmtBtn('غامق  B', () => _wrapSel('**', '**'), strong: true),
+                _fmtBtn('خط تحته  U', () => _wrapSel('__', '__')),
+                _fmtBtn(_harakat ? 'إخفاء التشكيل' : 'تشكيل',
+                    () => setState(() => _harakat = !_harakat)),
+                _fmtBtn('فراغ ....', () => _putAt(_actC, '............')),
+                _fmtBtn('﴿ آية ﴾', () => _wrapSel('﴿', '﴾')),
+                _fmtBtn('معادلة ∫', () => _inlineEq(false)),
+                _fmtBtn('كيمياء H₂O', () => _inlineEq(true)),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   bool _unnumbered(QType t) =>
       t == QType.free || t == QType.poem || t == QType.passage || t == QType.verse;
 
@@ -916,6 +1049,9 @@ class _EditorScreenState extends State<EditorScreen> {
               textDirection: dir,
               minLines: 1,
               maxLines: 6,
+              style: b.type == QType.verse
+                  ? const TextStyle(fontFamily: 'Amiri', fontSize: 21, height: 1.8)
+                  : null,
               decoration: InputDecoration(
                   hintText: b.type == QType.fillBlank
                       ? 'اكتب الجملة ...... (النقاط للفراغ)'
@@ -935,8 +1071,17 @@ class _EditorScreenState extends State<EditorScreen> {
             if (b.type == QType.verse)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
+                child: OutlinedButton.icon(
+                  onPressed: () => _pickVerse(p),
+                  icon: const Icon(Icons.search, size: 18),
+                  label: const Text('اختيار آية من القرآن الكريم'),
+                ),
+              ),
+            if (b.type == QType.verse)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: TextFormField(
-                  key: ValueKey('ref-${p.id}'),
+                  key: ValueKey('ref-${p.id}-${_refVer[p.id] ?? 0}'),
                   initialValue: p.answer,
                   textDirection: dir,
                   onChanged: (v) {
@@ -1215,6 +1360,7 @@ class _EditorScreenState extends State<EditorScreen> {
             ],
           ),
         ),
+        if (_activeQ != null) _fmtBar(),
         BottomActions(children: [
           Row(children: [
             Expanded(
