@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import '../widgets/email_gate.dart';
 import 'editor_screen.dart';
 import 'design_screen.dart';
 import 'header_screen.dart';
@@ -46,6 +47,8 @@ class _DoneScreenState extends State<DoneScreen> {
 
   Future<void> _run(Future<void> Function(Uint8List bytes) action) async {
     if (_busy) return;
+    if (!await requireEmail(context)) return;
+    if (!mounted) return;
     final st = context.read<AppState>();
     final pt = st.paperFontPt;
     final logo = st.logoB64;

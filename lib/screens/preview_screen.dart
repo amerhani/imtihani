@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../pdf_builder.dart';
 import '../state.dart';
+import '../widgets/email_gate.dart';
 
 /// معاينة ملف PDF قبل التصدير. تتبع حجم الخط المختار.
 class PreviewScreen extends StatelessWidget {
@@ -26,8 +27,28 @@ class PreviewScreen extends StatelessWidget {
         canChangePageFormat: false,
         canChangeOrientation: false,
         canDebug: false,
-        allowSharing: true,
-        allowPrinting: true,
+        allowSharing: false,
+        allowPrinting: false,
+        actions: [
+          PdfPreviewAction(
+            icon: const Icon(Icons.print),
+            onPressed: (ctx, build, fmt) async {
+              if (!await requireEmail(ctx)) return;
+              await Printing.layoutPdf(
+                  onLayout: build, name: '${draft.titleText} ${draft.subject}');
+            },
+          ),
+          PdfPreviewAction(
+            icon: const Icon(Icons.share),
+            onPressed: (ctx, build, fmt) async {
+              if (!await requireEmail(ctx)) return;
+              final bytes = await build(fmt);
+              await Printing.sharePdf(
+                  bytes: bytes,
+                  filename: '${draft.titleText} ${draft.subject}.pdf');
+            },
+          ),
+        ],
         pdfFileName: '${draft.titleText} ${draft.subject}.pdf',
         loadingWidget: const CircularProgressIndicator(),
         onError: (context, error) => Center(
