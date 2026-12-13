@@ -167,7 +167,7 @@ class _EqSheetState extends State<_EqSheet> {
                 minLines: 1,
                 maxLines: 3,
                 style: const TextStyle(fontSize: 18),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                     hintText: chem ? 'مثال: 2H2 + O2 -> 2H2O  (الأرقام تصير سفلية تلقائياً)' : 'اكتب المعادلة أو استعمل الأزرار', isDense: true),
               ),
             ),
