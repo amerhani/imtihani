@@ -15,7 +15,6 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   final _email = TextEditingController();
   final _pw = TextEditingController();
-  bool _create = false;
   bool _busy = false;
   String? _msg;
 
@@ -31,7 +30,7 @@ class _AccountScreenState extends State<AccountScreen> {
       _busy = true;
       _msg = null;
     });
-    final e = await c.auth(_email.text, _pw.text, create: _create);
+    final e = await c.auth(_email.text, _pw.text, create: false);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -74,25 +73,19 @@ class _AccountScreenState extends State<AccountScreen> {
               },
               child: const Text('تسجيل الخروج')),
         ] else ...[
-          Text(_create ? 'إنشاء حساب جديد' : 'تسجيل الدخول',
-              style:
-                  const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          const Text('ادخل بإيميلك',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('الحساب اختياري، ويساعدنا نعرف عدد مستخدمي التطبيق.',
+          const Text(
+              'اكتب إيميلك فقط، بدون كلمة سر. نستعمله لنعرف عدد مستخدمي التطبيق. إذا دخلت بنفس الإيميل من هاتف آخر أو حاسوب تُحسب مرة واحدة.',
               style: TextStyle(color: kMuted, fontSize: 13)),
           const SizedBox(height: 16),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             textDirection: TextDirection.ltr,
-            decoration: const InputDecoration(labelText: 'الإيميل'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _pw,
-            obscureText: true,
-            textDirection: TextDirection.ltr,
-            decoration: const InputDecoration(labelText: 'كلمة السر'),
+            decoration: const InputDecoration(
+                labelText: 'الإيميل', hintText: 'name@gmail.com'),
           ),
           if (_msg != null)
             Padding(
@@ -101,29 +94,48 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           const SizedBox(height: 14),
           FilledButton(
-            onPressed: _busy ? null : () => _submit(c),
+            onPressed: _busy
+                ? null
+                : () async {
+                    setState(() {
+                      _busy = true;
+                      _msg = null;
+                    });
+                    final e = await c.join(_email.text);
+                    if (!mounted) return;
+                    setState(() {
+                      _busy = false;
+                      _msg = e;
+                    });
+                    if (e == null && Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
+                  },
             child: _busy
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(_create ? 'إنشاء الحساب' : 'دخول'),
+                : const Text('متابعة'),
           ),
-          TextButton(
-              onPressed: () => setState(() => _create = !_create),
-              child: Text(_create
-                  ? 'عندي حساب، أريد الدخول'
-                  : 'ليس عندي حساب، إنشاء حساب')),
-          if (!_create)
-            TextButton(
-              onPressed: () async {
-                final m = await c.resetPassword(_email.text);
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(m ?? 'أرسلنا رابط إعادة تعيين كلمة السر لإيميلك.')));
-              },
-              child: const Text('نسيت كلمة السر؟ (اكتب الإيميل أولاً)'),
-            ),
+          const SizedBox(height: 24),
+          ExpansionTile(
+            title: const Text('دخول المدير', style: TextStyle(fontSize: 14)),
+            children: [
+              TextField(
+                controller: _pw,
+                obscureText: true,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                    labelText: 'كلمة سر المدير (مع الإيميل أعلاه)'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _submit(c),
+                child: const Text('دخول المدير'),
+              ),
+            ],
+          ),
         ],
       ]),
     );

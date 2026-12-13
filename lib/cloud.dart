@@ -30,7 +30,11 @@ class Cloud extends ChangeNotifier {
   String? _email, _uid, _idToken, _refresh;
 
   bool get enabled => kFbApiKey.isNotEmpty && kFbProjectId.isNotEmpty;
-  bool get signedIn => _uid != null && _refresh != null;
+  bool get signedIn => _uid != null && _refresh != null && _email != null;
+
+  /// معرّف مستند المستخدم: الإيميل نفسه، فيُعدّ مرة واحدة ولو دخل من هاتفه وحاسوبه.
+  String get _key =>
+      Uri.encodeComponent(email.trim().toLowerCase()).replaceAll('.', '%2E');
   String get email => _email ?? '';
   bool get isAdmin =>
       kAdminEmail.isNotEmpty &&
@@ -84,6 +88,36 @@ class Cloud extends ChangeNotifier {
       _uid = j['localId'] as String?;
       _idToken = j['idToken'] as String?;
       _refresh = j['refreshToken'] as String?;
+      await _save();
+      notifyListeners();
+      await touch();
+      return null;
+    } catch (_) {
+      return 'تعذّر الاتصال بالإنترنت.';
+    }
+  }
+
+  /// دخول بالإيميل فقط (بدون كلمة سر): جلسة مجهولة + حفظ الإيميل في سجل المشتركين.
+  Future<String?> join(String email) async {
+    final e = email.trim().toLowerCase();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) {
+      return 'اكتب الإيميل بصيغة صحيحة، مثل name@gmail.com';
+    }
+    try {
+      if (_refresh == null || _uid == null) {
+        final r = await http.post(
+          Uri.parse(
+              'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$kFbApiKey'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'returnSecureToken': true}),
+        );
+        if (r.statusCode != 200) return _err(r.body);
+        final j = jsonDecode(r.body) as Map<String, dynamic>;
+        _uid = j['localId'] as String?;
+        _idToken = j['idToken'] as String?;
+        _refresh = j['refreshToken'] as String?;
+      }
+      _email = e;
       await _save();
       notifyListeners();
       await touch();
@@ -156,21 +190,27 @@ class Cloud extends ChangeNotifier {
     return r;
   }
 
-  /// يسجّل المستخدم (أول مرة) ويحدّث آخر نشاط.
+  /// يسجّل المشترك (أول مرة) ويحدّث آخر نشاط.
   Future<void> touch() async {
     if (!enabled || !signedIn) return;
     try {
-      final url = '$_base/users/$_uid';
+      final url = '$_base/users/$_key';
       final now = DateTime.now().toUtc().toIso8601String();
-      final g = await _req('GET', url);
-      final isNew = g.statusCode == 404;
-      final fields = <String, dynamic>{
-        'email': {'stringValue': email},
-        'lastSeen': {'timestampValue': now},
-        if (isNew) 'created': {'timestampValue': now},
-      };
-      final mask = fields.keys.map((k) => 'updateMask.fieldPaths=$k').join('&');
-      await _req('PATCH', '$url?$mask', body: {'fields': fields});
+      // إنشاء أول مرة فقط (يفشل بهدوء إن كان موجوداً).
+      await _req('PATCH', '$url?currentDocument.exists=false', body: {
+        'fields': {
+          'email': {'stringValue': email},
+          'created': {'timestampValue': now},
+          'lastSeen': {'timestampValue': now},
+        }
+      });
+      await _req('PATCH', '$url?updateMask.fieldPaths=email&updateMask.fieldPaths=lastSeen',
+          body: {
+            'fields': {
+              'email': {'stringValue': email},
+              'lastSeen': {'timestampValue': now},
+            }
+          });
     } catch (_) {}
   }
 
