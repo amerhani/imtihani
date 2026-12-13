@@ -333,6 +333,11 @@ class _InfoScreenState extends State<InfoScreen> {
                     h.section = v;
                   }),
                 ),
+                SwitchRow(
+                  title: 'التاريخ في الورقة',
+                  value: h.date,
+                  onChanged: (v) => setState(() => h.date = v),
+                ),
                 const SizedBox(height: 8),
                 _logoCard(),
                 _card([
