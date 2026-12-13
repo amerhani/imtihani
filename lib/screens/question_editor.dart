@@ -8,25 +8,8 @@ import '../theme.dart';
 import '../util.dart';
 import '../mathfmt.dart';
 import '../widgets/common.dart';
+import '../widgets/math_pad.dart';
 import '../widgets/math_text.dart';
-
-/// رموز رياضية يضيفها المدرس بضغطة واحدة.
-/// قوالب: (النص على الزر، ما يُدرج، موضع المؤشر بعد الإدراج).
-const kMathTemplates = <(String, String, int)>[
-  ('كسر', '{|}', 1),
-  ('√', '√{}', 2),
-  ('∛', '∛{}', 2),
-  ('أس', '^{}', 2),
-  ('دليل', '_{}', 2),
-];
-
-const kMathSymbols = [
-  '+', '−', '×', '÷', '=', '≠', '≈', '<', '>', '≤', '≥', '±',
-  '²', '³', 'ⁿ', '½', '⅓', '¼', '¾', '%', '°', 'π', '∞',
-  '(', ')', '[', ']', '{', '}', '|', '∑', '∫', '∆', 'θ', 'α', 'β',
-  '∠', '⊥', '∥', '△', '∈', '∉', '⊂', '∪', '∩', '∅', 'ℕ', 'ℤ', 'ℚ',
-  'ℝ', '→', '⇒', '⇔', '∴', '∵', '·', '′', '″',
-];
 
 class EditorResult {
   const EditorResult(this.question, {this.another = false});
@@ -111,6 +94,7 @@ class _EditorState extends State<_Editor> {
 
   @override
   void dispose() {
+    _mode.dispose();
     _text.dispose();
     _answer.dispose();
     _subject.dispose();
@@ -132,98 +116,16 @@ class _EditorState extends State<_Editor> {
         child: child,
       );
 
-  void _insert(String s, {int? cursor}) {
-    final c = _active ?? _text;
-    final sel = c.selection;
-    final t = c.text;
-    final start = sel.isValid ? sel.start : t.length;
-    final end = sel.isValid ? sel.end : t.length;
-    c.value = TextEditingValue(
-      text: t.replaceRange(start, end, s),
-      selection: TextSelection.collapsed(offset: start + (cursor ?? s.length)),
-    );
-    setState(() {});
-  }
 
-  Widget _tool(String label, IconData icon, bool on, VoidCallback f) =>
-      Expanded(
-        child: InkWell(
-          onTap: f,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 22, color: on ? kTeal : kMuted),
-              const SizedBox(height: 2),
-              Text(label,
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: on ? kTeal : kMuted)),
-            ]),
-          ),
-        ),
-      );
+  final _mode = ScriptMode();
 
-  /// شريط ثابت أسفل السؤال: صورة، جدول، مقارنة.
-  Widget _toolBar() => ExcludeFocus(
-        child: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: kLine)),
-          ),
-          child: Row(children: [
-            _tool(_image == null ? 'صورة' : 'تغيير الصورة',
-                Icons.image_outlined, _image != null, _pickImage),
-            _tool('جدول', Icons.table_chart_outlined, _grid != null,
-                () => _newGrid(3, 3)),
-            _tool('مقارنة', Icons.compare_arrows, false,
-                () => _newGrid(4, 2, header: ['الأول', 'الثاني'])),
-          ]),
-        ),
-      );
-
-  Widget _mathPad() => ExcludeFocus(
-        child: Container(
-          height: 46,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: kLine)),
-          ),
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            children: [
-              for (final t in kMathTemplates)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _insert(t.$2, cursor: t.$3),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
-                    child: Text(t.$1,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            color: kTeal,
-                            fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              for (final s in kMathSymbols)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _insert(s),
-                  child: Container(
-                    width: 40,
-                    alignment: Alignment.center,
-                    child: Text(s,
-                        style: const TextStyle(
-                            fontSize: 20,
-                            color: kTeal,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ),
-            ],
-          ),
-        ),
+  Widget _toolBar() => MathPad(
+        target: () => _active ?? _text,
+        mode: _mode,
+        imageSet: _image != null,
+        onImage: _pickImage,
+        onTable: () => _newGrid(3, 3),
+        onCompare: () => _newGrid(4, 2, header: ['الأول', 'الثاني']),
       );
 
   Future<void> _pickImage() async {
@@ -462,6 +364,7 @@ class _EditorState extends State<_Editor> {
                 _track(_text, LabeledField(
                   label: 'نص السؤال',
                   controller: _text,
+                  formatters: [ScriptFormatter(_mode)],
                   onChanged: (_) => setState(() {}),
                   maxLines: _type == QType.free ? 10 : 4,
                   hint: _type == QType.free
@@ -539,7 +442,6 @@ class _EditorState extends State<_Editor> {
             ),
           ),
           _toolBar(),
-          _mathPad(),
           BottomActions(children: [
             BigButton(
               label: 'إلغاء',

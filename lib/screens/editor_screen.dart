@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
@@ -8,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import '../widgets/math_pad.dart';
 import 'design_screen.dart';
 import 'done_screen.dart';
 import 'info_screen.dart';
@@ -36,6 +39,77 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _dirty = false;
   final Set<Branch> _wordsOpen = {};
   final _scroll = ScrollController();
+  final _mode = ScriptMode();
+  final Map<String, TextEditingController> _ctls = {};
+  final Map<String, FocusNode> _fns = {};
+  Question? _activeQ;
+  Branch? _activeB;
+
+  TextEditingController _ctl(Question p) => _ctls.putIfAbsent(p.id, () {
+        final c = TextEditingController(text: p.text);
+        c.addListener(() {
+          if (p.text != c.text) {
+            p.text = c.text;
+            _touch();
+          }
+        });
+        return c;
+      });
+
+  FocusNode _fn(Question p, Branch b) => _fns.putIfAbsent(p.id, () {
+        final f = FocusNode();
+        f.addListener(() {
+          if (!mounted) return;
+          if (f.hasFocus) {
+            setState(() {
+              _activeQ = p;
+              _activeB = b;
+            });
+          } else if (_activeQ?.id == p.id) {
+            setState(() {
+              _activeQ = null;
+              _activeB = null;
+            });
+          }
+        });
+        return f;
+      });
+
+  Future<void> _pickImageFor(Question p) async {
+    final src = await askImageSource(context);
+    if (src == null || !mounted) return;
+    try {
+      final x = await ImagePicker()
+          .pickImage(source: src, maxWidth: 800, maxHeight: 800, imageQuality: 75);
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 600000) {
+        snack(context, 'الصورة كبيرة. اختر صورة أصغر.');
+        return;
+      }
+      setState(() => p.image = base64Encode(bytes));
+      _touch();
+    } catch (e) {
+      if (mounted) snack(context, 'تعذّر فتح الصورة: $e');
+    }
+  }
+
+  Future<void> _tableFor(Question p, Branch b, {required bool compare}) async {
+    p.table ??= compare
+        ? [
+            ['الأول', 'الثاني'],
+            ['', ''],
+            ['', ''],
+            ['', ''],
+          ]
+        : [
+            ['', '', ''],
+            ['', '', ''],
+            ['', '', ''],
+          ];
+    await _openFull(b, p);
+  }
 
   @override
   void initState() {
@@ -48,6 +122,13 @@ class _EditorScreenState extends State<EditorScreen> {
     _timer?.cancel();
     if (_dirty) _st.savePaper(d);
     _scroll.dispose();
+    _mode.dispose();
+    for (final c in _ctls.values) {
+      c.dispose();
+    }
+    for (final f in _fns.values) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -148,7 +229,19 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {
       final i = b.picked.indexWhere((p) => p.id == r.question.id);
       if (i >= 0) {
-        b.picked[i] = r.question;
+        final o = b.picked[i];
+        final n = r.question;
+        o
+          ..text = n.text
+          ..type = n.type
+          ..subject = n.subject
+          ..options = n.options
+          ..correct = n.correct
+          ..answer = n.answer
+          ..image = n.image
+          ..table = n.table;
+        final c = _ctls[o.id];
+        if (c != null && c.text != o.text) c.text = o.text;
       } else {
         b.picked.add(r.question);
       }
@@ -471,16 +564,13 @@ class _EditorScreenState extends State<EditorScreen> {
         ),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextFormField(
-              key: ValueKey('it-${p.id}'),
-              initialValue: p.text,
+            TextField(
+              controller: _ctl(p),
+              focusNode: _fn(p, b),
+              inputFormatters: [ScriptFormatter(_mode)],
               textDirection: dir,
               minLines: 1,
               maxLines: 6,
-              onChanged: (v) {
-                p.text = v;
-                _touch();
-              },
               decoration: InputDecoration(
                   hintText: b.type == QType.fillBlank
                       ? 'اكتب الجملة ...... (النقاط للفراغ)'
@@ -489,6 +579,51 @@ class _EditorScreenState extends State<EditorScreen> {
                           : 'اكتب نص السؤال...',
                   isDense: true),
             ),
+            if (p.image != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: kLine)),
+                    child: Image.memory(base64Decode(p.image!),
+                        fit: BoxFit.contain),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => p.image = null);
+                      _touch();
+                    },
+                    child: const Text('حذف الصورة'),
+                  ),
+                ]),
+              ),
+            if (p.table != null && p.table!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.table_chart_outlined,
+                      size: 18, color: kMuted),
+                  const SizedBox(width: 6),
+                  Text('جدول ${p.table!.length}×${p.table!.first.length}',
+                      style: const TextStyle(fontSize: 12, color: kMuted)),
+                  TextButton(
+                      onPressed: () => _openFull(b, p),
+                      child: const Text('تعديل')),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => p.table = null);
+                      _touch();
+                    },
+                    child: const Text('حذف'),
+                  ),
+                ]),
+              ),
             if (isMcq && p.options.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -659,6 +794,16 @@ class _EditorScreenState extends State<EditorScreen> {
             children: [for (var i = 0; i < d.questions.length; i++) _card(i)],
           ),
         ),
+        if (_activeQ != null)
+          MathPad(
+            target: () => _ctls[_activeQ!.id],
+            mode: _mode,
+            imageSet: _activeQ!.image != null,
+            onImage: () => _pickImageFor(_activeQ!),
+            onTable: () => _tableFor(_activeQ!, _activeB!, compare: false),
+            onCompare: () => _tableFor(_activeQ!, _activeB!, compare: true),
+          ),
+        if (_activeQ == null)
         BottomActions(children: [
           Row(children: [
             Expanded(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../theme.dart';
@@ -251,8 +252,10 @@ class LabeledField extends StatelessWidget {
     this.maxLines = 1,
     this.hint,
     this.onChanged,
+    this.formatters,
   });
 
+  final List<TextInputFormatter>? formatters;
   final String label;
   final TextEditingController controller;
   final TextInputType? keyboardType;
@@ -274,6 +277,7 @@ class LabeledField extends StatelessWidget {
           maxLines: maxLines,
           minLines: 1,
           onChanged: onChanged,
+          inputFormatters: formatters,
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(hintText: hint),
         ),
