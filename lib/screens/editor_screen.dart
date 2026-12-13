@@ -304,6 +304,38 @@ class _EditorScreenState extends State<EditorScreen> {
     _touch();
   }
 
+  Widget _barBtn(String label, IconData icon, bool filled, VoidCallback on) {
+    final child = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 18),
+        const SizedBox(width: 6),
+        Text(label,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+      ]),
+    );
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    const size = Size.fromHeight(52);
+    return filled
+        ? FilledButton(
+            onPressed: on,
+            style: FilledButton.styleFrom(
+                minimumSize: size,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: shape),
+            child: child)
+        : OutlinedButton(
+            onPressed: on,
+            style: OutlinedButton.styleFrom(
+                minimumSize: size,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                foregroundColor: kTeal,
+                side: const BorderSide(color: kTeal, width: 1.5),
+                shape: shape),
+            child: child);
+  }
+
   Widget _marksChip(Branch b) => ActionChip(
         label: Text(b.marks > 0 ? marksLabel(b.marks) : '+ درجة',
             style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -617,31 +649,23 @@ class _EditorScreenState extends State<EditorScreen> {
         BottomActions(children: [
           Row(children: [
             Expanded(
-              child: BigButton(
-                label: 'معاينة A4',
-                icon: Icons.description_outlined,
-                outlined: true,
-                onPressed: () {
-                  _syncTotal();
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => PreviewScreen(draft: d)));
-                },
-              ),
+              flex: 3,
+              child: _barBtn('معاينة', Icons.description_outlined, false, () {
+                _syncTotal();
+                Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => PreviewScreen(draft: d)));
+              }),
             ),
             const SizedBox(width: 8),
             Expanded(
-              flex: 2,
-              child: BigButton(
-                  label: 'أضف سؤالاً', icon: Icons.add, onPressed: _addQuestion),
+              flex: 4,
+              child: _barBtn('أضف سؤالاً', Icons.add, true, _addQuestion),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: BigButton(
-                label: widget.editing ? 'تم' : 'التالي',
-                icon: Icons.arrow_back,
-                outlined: true,
-                onPressed: _forward,
-              ),
+              flex: 3,
+              child: _barBtn(widget.editing ? 'تم' : 'التالي',
+                  Icons.arrow_back, false, _forward),
             ),
           ]),
         ]),
