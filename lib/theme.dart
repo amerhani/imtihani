@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-const kInk = Color(0xFF16213A);
-const kMuted = Color(0xFF55607A);
-const kBg = Color(0xFFF4F6FB);
-const kLine = Color(0xFFDDE3F0);
-const kTeal = Color(0xFF1F4FA3);
-const kTealBg = Color(0xFFE3ECFA);
-const kField = Color(0xFF7C88A6);
+const kInk = Color(0xFF1E1633);
+const kMuted = Color(0xFF5E5873);
+const kBg = Color(0xFFF8F6FD);
+const kLine = Color(0xFFE2DCF0);
+const kTeal = Color(0xFF5B3FA8);
+const kTealBg = Color(0xFFEDE7FA);
+const kField = Color(0xFF8D84A6);
 
 ThemeData buildTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: kTeal).copyWith(
@@ -54,6 +54,18 @@ ThemeData buildTheme() {
               states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w600,
           color: states.contains(WidgetState.selected) ? kTeal : kMuted,
         ),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 48),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 48),
       ),
     ),
     dividerColor: kLine,
