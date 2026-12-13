@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'cloud.dart';
 import 'screens/home_shell.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -9,9 +12,14 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = await AppState.create();
+  final cloud = await Cloud.create(await SharedPreferences.getInstance());
+  cloud.touch();
   runApp(
-    ChangeNotifierProvider<AppState>.value(
-      value: state,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: state),
+        ChangeNotifierProvider<Cloud>.value(value: cloud),
+      ],
       child: const ImtihaniApp(),
     ),
   );

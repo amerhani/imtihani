@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../cloud.dart';
 import '../state.dart';
+import 'account_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -39,6 +41,24 @@ class _SettingsTabState extends State<SettingsTab> {
         const Text('الإعدادات',
             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
+        if (context.watch<Cloud>().enabled) ...[
+          AppCard(
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.account_circle_outlined, color: kTeal),
+              title: Text(
+                  context.watch<Cloud>().signedIn
+                      ? context.watch<Cloud>().email
+                      : 'تسجيل الدخول / إنشاء حساب',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('اختياري'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const AccountScreen())),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
