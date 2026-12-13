@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import '../widgets/equation_editor.dart';
 import '../widgets/math_pad.dart';
 import 'design_screen.dart';
 import 'done_screen.dart';
@@ -474,6 +475,147 @@ class _EditorScreenState extends State<EditorScreen> {
     });
   }
 
+  /// يضيف معادلة (رياضية أو كيميائية) كنقطة جديدة في الفرع.
+  Future<void> _addEquation(int qi, Branch b, bool chem) async {
+    final r = await showEquationEditor(context, chem: chem);
+    if (r == null || !mounted) return;
+    setState(() {
+      Question? tgt;
+      if (b.picked.isNotEmpty && b.picked.last.text.trim().isEmpty) {
+        tgt = b.picked.last;
+      }
+      if (tgt == null) {
+        tgt = _blank(b);
+        b.picked.add(tgt);
+      }
+      tgt.text = r;
+      final c = _ctls[tgt.id];
+      if (c != null) c.text = r;
+    });
+    _touch();
+  }
+
+  /// فرع جديد (أو تحويل الفرع الفارغ) بنوع معيّن.
+  void _branchOfType(int qi, Branch cur, QType t) {
+    final q = d.questions[qi];
+    setState(() {
+      final empty = cur.picked.every((p) => p.text.trim().isEmpty);
+      if (empty && cur.type != QType.mcq && cur.type != QType.trueFalse) {
+        d.setBranchType(qi, q.branches.indexOf(cur), t);
+      } else {
+        q.branches.add(Branch(type: t));
+      }
+    });
+    _touch();
+  }
+
+  Future<void> _addToQuestion(int qi, Branch b) async {
+    final items = <(String, IconData, String)>[
+      ('فرع', Icons.format_list_bulleted, 'branch'),
+      ('نقطة', Icons.looks_one_outlined, 'item'),
+      ('نص / قطعة', Icons.notes, 'passage'),
+      ('أبيات', Icons.history_edu, 'poem'),
+      ('أسطر إجابة', Icons.dehaze, 'lines'),
+      ('خيارات', Icons.checklist, 'mcq'),
+      ('معادلة', Icons.functions, 'eq'),
+      ('معادلة كيميائية', Icons.science_outlined, 'chem'),
+      ('جدول / مقارنة', Icons.table_chart_outlined, 'table'),
+      ('آية / حديث', Icons.menu_book, 'verse'),
+      ('صورة', Icons.image_outlined, 'image'),
+      ('مطابقة', Icons.compare_arrows, 'match'),
+    ];
+    final k = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text('أضف إلى السؤال',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.15,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (final it in items)
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, it.$3),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: kInk,
+                        side: const BorderSide(color: kLine),
+                        padding: const EdgeInsets.all(4),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14))),
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(it.$2, color: kTeal),
+                          const SizedBox(height: 4),
+                          Text(it.$1,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
+                        ]),
+                  ),
+              ],
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (k == null || !mounted) return;
+    final tgt = b.picked.isNotEmpty ? b.picked.last : null;
+    switch (k) {
+      case 'branch':
+        setState(() => d.setBranchCount(qi, d.questions[qi].branches.length + 1));
+        if (!d.autoMarks) _syncTotal();
+        _touch();
+        break;
+      case 'item':
+        await _addItem(b);
+        break;
+      case 'lines':
+        await _lines(b);
+        break;
+      case 'eq':
+        await _addEquation(qi, b, false);
+        break;
+      case 'chem':
+        await _addEquation(qi, b, true);
+        break;
+      case 'table':
+        if (tgt != null) await _tableFor(tgt, b, compare: false);
+        break;
+      case 'image':
+        if (tgt != null) await _pickImageFor(tgt);
+        break;
+      case 'mcq':
+        _branchOfType(qi, b, QType.mcq);
+        break;
+      case 'passage':
+        _branchOfType(qi, b, QType.passage);
+        break;
+      case 'poem':
+        _branchOfType(qi, b, QType.poem);
+        break;
+      case 'verse':
+        _branchOfType(qi, b, QType.verse);
+        break;
+      case 'match':
+        _branchOfType(qi, b, QType.match);
+        break;
+    }
+  }
+
   bool _unnumbered(QType t) =>
       t == QType.free || t == QType.poem || t == QType.passage || t == QType.verse;
 
@@ -497,6 +639,8 @@ class _EditorScreenState extends State<EditorScreen> {
         return 'نص / قطعة';
       case QType.verse:
         return 'آية / حديث';
+      case QType.match:
+        return 'مطابقة';
     }
   }
 
@@ -715,6 +859,8 @@ class _EditorScreenState extends State<EditorScreen> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 4, children: [
           _small('نقطة', Icons.add, () => _addItem(b)),
+          _small('معادلة', Icons.functions, () => _addEquation(qi, b, false)),
+          _small('المزيد', Icons.more_horiz, () => _addToQuestion(qi, b)),
           _small('فرع', Icons.add, () {
             setState(() => d.setBranchCount(qi, q.branches.length + 1));
             if (!d.autoMarks) _syncTotal();
@@ -775,6 +921,8 @@ class _EditorScreenState extends State<EditorScreen> {
                       ? 'اكتب الجملة ...... (النقاط للفراغ)'
                       : b.type == QType.poem
                           ? 'اكتب صدر البيت، ثم سطراً جديداً للعجز'
+                          : b.type == QType.match
+                          ? 'العمود أ، ثم سطر جديد للعمود ب'
                           : b.type == QType.passage
                               ? 'الصق أو اكتب النص / القطعة هنا...'
                               : b.type == QType.verse

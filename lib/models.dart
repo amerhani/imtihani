@@ -1,7 +1,7 @@
 import 'util.dart';
 
 /// نوع السؤال.
-enum QType { mcq, trueFalse, fillBlank, explain, problem, free, poem, passage, verse }
+enum QType { mcq, trueFalse, fillBlank, explain, problem, free, poem, passage, verse, match }
 
 const List<QType> kDefaultTypes = [
   QType.mcq,
@@ -21,6 +21,7 @@ const List<QType> kPickableTypes = [
   QType.poem,
   QType.passage,
   QType.verse,
+  QType.match,
   QType.free,
 ];
 
@@ -45,6 +46,8 @@ extension QTypeX on QType {
         return 'نص / قطعة';
       case QType.verse:
         return 'آية / حديث';
+      case QType.match:
+        return 'مطابقة';
     }
   }
 
@@ -68,6 +71,8 @@ extension QTypeX on QType {
         return 'Passage';
       case QType.verse:
         return 'Quotation';
+      case QType.match:
+        return 'Matching';
     }
   }
 
@@ -88,6 +93,8 @@ extension QTypeX on QType {
       case QType.passage:
       case QType.verse:
         return '';
+      case QType.match:
+        return 'Match column A with column B:';
     }
   }
 
@@ -109,6 +116,8 @@ extension QTypeX on QType {
       case QType.passage:
       case QType.verse:
         return '';
+      case QType.match:
+        return 'طابق العمود (أ) مع العمود (ب):';
     }
   }
 }

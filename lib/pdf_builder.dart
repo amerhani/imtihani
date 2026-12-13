@@ -850,7 +850,7 @@ class PdfBuilder {
       : w;
 
   pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
-    final num = (type == QType.free || type == QType.poem || type == QType.passage || type == QType.verse) ? '' : (en ? '$n. ' : '${_n(n)}- ');
+    final num = (type == QType.free || type == QType.poem || type == QType.passage || type == QType.verse || type == QType.match) ? '' : (en ? '$n. ' : '${_n(n)}- ');
     const pad = pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2);
     switch (type) {
       case QType.mcq:
@@ -930,6 +930,26 @@ class PdfBuilder {
             pw.Expanded(
                 child: _t(ajz,
                     style: base, textAlign: pw.TextAlign.center)),
+          ]),
+        );
+      case QType.match:
+        final ml = it.q.text
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        return pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          child: pw.Row(children: [
+            pw.Expanded(
+                child: _rich(
+                    '${en ? n : _n(n)}- ${ml.isNotEmpty ? ml[0] : ''}', base)),
+            pw.Text('.............', style: base),
+            pw.SizedBox(width: 10),
+            pw.Expanded(
+                child: _rich(
+                    '(  ) ${ml.length > 1 ? ml.sublist(1).join(' ') : ''}',
+                    base)),
           ]),
         );
       case QType.passage:
