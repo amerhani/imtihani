@@ -13,7 +13,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = await AppState.create();
   final cloud = await Cloud.create(await SharedPreferences.getInstance());
-  cloud.touch();
+  try {
+    cloud.touch();
+  } catch (_) {}
   runApp(
     MultiProvider(
       providers: [
