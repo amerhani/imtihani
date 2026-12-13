@@ -22,12 +22,21 @@ const _grades = [
 
 /// الخطوة 3: معلومات الورقة. لكل حقل عين لإظهاره أو إخفائه في الورقة.
 class InfoScreen extends StatefulWidget {
-  const InfoScreen({super.key, required this.draft, this.editing = false});
+  const InfoScreen(
+      {super.key,
+      required this.draft,
+      this.editing = false,
+      this.embedded = false,
+      this.onChanged});
 
   final ExamDraft draft;
 
   /// true عند فتحها من المحرر لتعديل المعلومات: الزر يحفظ ويرجع.
   final bool editing;
+
+  /// true داخل شاشة التصميم: النموذج فقط، ويُطبَّق كل تعديل فوراً.
+  final bool embedded;
+  final VoidCallback? onChanged;
 
   @override
   State<InfoScreen> createState() => _InfoScreenState();
@@ -70,6 +79,19 @@ class _InfoScreenState extends State<InfoScreen> {
     _directorate = TextEditingController(text: d.directorate);
     _teacherTitle = TextEditingController(text: d.teacherTitle);
     _note = TextEditingController(text: h.note);
+    if (widget.embedded) {
+      for (final c in [
+        _school, _title, _grade, _subject, _course, _year, _minutes, _total,
+        _teacher, _principal, _ministry, _directorate, _teacherTitle, _note,
+      ]) {
+        c.addListener(_live);
+      }
+    }
+  }
+
+  void _live() {
+    _apply();
+    widget.onChanged?.call();
   }
 
   @override
@@ -230,25 +252,8 @@ class _InfoScreenState extends State<InfoScreen> {
     ]);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('معلومات الورقة',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('كلها قابلة للتعديل لاحقاً',
-                  style: TextStyle(fontSize: 12, color: kMuted)),
-            ]),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              children: [
+  List<Widget> _formItems() => [
+
                 if (!widget.editing)
                   const Row(children: [
                     Expanded(child: StepBar(step: 3)),
@@ -377,6 +382,7 @@ class _InfoScreenState extends State<InfoScreen> {
                         () => d.digits = v == 1 ? 'ar' : v == 2 ? 'en' : ''),
                   ),
                 ]),
+                if (!widget.embedded)
                 BigButton(
                   label: 'تصميم الورقة والخطوط والتذييل',
                   icon: Icons.palette_outlined,
@@ -459,7 +465,37 @@ class _InfoScreenState extends State<InfoScreen> {
                     ]),
                   ],
                 ]),
-              ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return Listener(
+        onPointerUp: (_) => Future.delayed(const Duration(milliseconds: 150), () {
+          if (!mounted) return;
+          _apply();
+          widget.onChanged?.call();
+        }),
+        child: Column(children: _formItems()),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('معلومات الورقة',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text('كلها قابلة للتعديل لاحقاً',
+                  style: TextStyle(fontSize: 12, color: kMuted)),
+            ]),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              children: _formItems(),
             ),
           ),
           BottomActions(children: [

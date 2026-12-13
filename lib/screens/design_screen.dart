@@ -7,6 +7,7 @@ import '../pdf_builder.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'info_screen.dart';
 import '../widgets/header_editor.dart';
 
 const _textColors = <(String, String)>[
@@ -26,7 +27,7 @@ const _accents = <(String, String)>[
   ('وردي', '#FBE3EA'),
 ];
 
-const _tabs = ['القوالب', 'الخطوط والألوان', 'الترويسة', 'التذييل'];
+const _tabs = ['القوالب', 'الخطوط والألوان', 'الترويسة', 'معلومات الورقة', 'التذييل'];
 
 /// تصميم الورقة: قوالب جاهزة وألوان وإطار وترقيم وذيل، مع معاينة حية.
 class DesignScreen extends StatefulWidget {
@@ -157,6 +158,12 @@ class _DesignScreenState extends State<DesignScreen> {
           const SizedBox(height: 8),
           HeaderEditor(draft: d, onChanged: () => _chg()),
         ]);
+      case 3:
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: InfoScreen(
+              draft: d, editing: true, embedded: true, onChanged: () => _chg()),
+        );
       default:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 8),
