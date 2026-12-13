@@ -336,9 +336,23 @@ class _InfoScreenState extends State<InfoScreen> {
                 const SizedBox(height: 8),
                 _logoCard(),
                 _card([
-                  const Text('الأسئلة الاختيارية',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Row(children: [
+                    const Expanded(
+                      child: Text('الأسئلة الاختيارية',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton(
+                      tooltip: 'إظهار/إخفاء في الورقة',
+                      icon: Icon(
+                          h.instruction
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                          color: h.instruction ? kTeal : kMuted),
+                      onPressed: () =>
+                          setState(() => h.instruction = !h.instruction),
+                    ),
+                  ]),
                   Row(children: [
                     const Expanded(
                       child: Text('أجب عن عدد محدد من الأسئلة',
