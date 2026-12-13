@@ -1,7 +1,7 @@
 import 'util.dart';
 
 /// نوع السؤال.
-enum QType { mcq, trueFalse, fillBlank, explain, problem, free }
+enum QType { mcq, trueFalse, fillBlank, explain, problem, free, poem, passage, verse }
 
 const List<QType> kDefaultTypes = [
   QType.mcq,
@@ -18,6 +18,9 @@ const List<QType> kPickableTypes = [
   QType.fillBlank,
   QType.explain,
   QType.problem,
+  QType.poem,
+  QType.passage,
+  QType.verse,
   QType.free,
 ];
 
@@ -36,6 +39,12 @@ extension QTypeX on QType {
         return 'مسألة';
       case QType.free:
         return 'نص / سؤال حر (بدون ترقيم)';
+      case QType.poem:
+        return 'أبيات شعر';
+      case QType.passage:
+        return 'نص / قطعة';
+      case QType.verse:
+        return 'آية / حديث';
     }
   }
 
@@ -53,6 +62,12 @@ extension QTypeX on QType {
         return 'Problem';
       case QType.free:
         return 'Free form';
+      case QType.poem:
+        return 'Poem';
+      case QType.passage:
+        return 'Passage';
+      case QType.verse:
+        return 'Quotation';
     }
   }
 
@@ -69,6 +84,9 @@ extension QTypeX on QType {
       case QType.problem:
         return count > 1 ? 'Solve the following problems:' : 'Solve the following problem:';
       case QType.free:
+      case QType.poem:
+      case QType.passage:
+      case QType.verse:
         return '';
     }
   }
@@ -87,6 +105,9 @@ extension QTypeX on QType {
       case QType.problem:
         return count > 1 ? 'حلّ المسائل الآتية:' : 'حلّ المسألة الآتية:';
       case QType.free:
+      case QType.poem:
+      case QType.passage:
+      case QType.verse:
         return '';
     }
   }

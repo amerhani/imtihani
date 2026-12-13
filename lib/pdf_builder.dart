@@ -850,7 +850,7 @@ class PdfBuilder {
       : w;
 
   pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
-    final num = type == QType.free ? '' : (en ? '$n. ' : '${_n(n)}- ');
+    final num = (type == QType.free || type == QType.poem || type == QType.passage || type == QType.verse) ? '' : (en ? '$n. ' : '${_n(n)}- ');
     const pad = pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2);
     switch (type) {
       case QType.mcq:
@@ -911,6 +911,53 @@ class PdfBuilder {
               _rich('$num${it.q.text}', base),
             ],
           ),
+        );
+      case QType.poem:
+        final ls = it.q.text
+            .split('\n')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+        final sad = ls.isNotEmpty ? ls[0] : '';
+        final ajz = ls.length > 1 ? ls.sublist(1).join(' ') : '';
+        return pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+          child: pw.Row(children: [
+            pw.Expanded(
+                child: _t(sad,
+                    style: base, textAlign: pw.TextAlign.center)),
+            pw.SizedBox(width: 24),
+            pw.Expanded(
+                child: _t(ajz,
+                    style: base, textAlign: pw.TextAlign.center)),
+          ]),
+        );
+      case QType.passage:
+        return pw.Padding(
+          padding: pad,
+          child: pw.Container(
+            padding: const pw.EdgeInsets.all(6),
+            decoration: pw.BoxDecoration(
+                border: pw.Border.all(width: 0.6),
+                borderRadius: pw.BorderRadius.circular(4)),
+            child: _rich(it.q.text, base),
+          ),
+        );
+      case QType.verse:
+        final ref = it.q.answer.trim();
+        return pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                _t('﴿ ${it.q.text} ﴾',
+                    style: pw.TextStyle(fontSize: fontPt + 1, font: _bold),
+                    textAlign: pw.TextAlign.center),
+                if (ref.isNotEmpty)
+                  _t('[$ref]',
+                      style: pw.TextStyle(fontSize: fontPt - 2),
+                      textAlign: pw.TextAlign.center),
+              ]),
         );
     }
   }

@@ -227,6 +227,59 @@ class _EditorScreenState extends State<EditorScreen> {
   void initState() {
     super.initState();
     _st = context.read<AppState>();
+    _last = _snap();
+  }
+
+  // ---- تراجع / إعادة ----
+  final List<String> _undo = [];
+  final List<String> _redo = [];
+  String _last = '';
+  bool _saving = false;
+  final List<Object> _graveyard = [];
+
+  String _snap() => jsonEncode([for (final q in d.questions) q.toJson()]);
+
+  void _record() {
+    final now = _snap();
+    if (now == _last) return;
+    _undo.add(_last);
+    if (_undo.length > 60) _undo.removeAt(0);
+    _redo.clear();
+    _last = now;
+    if (mounted) setState(() {});
+  }
+
+  void _restore(String snap) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final list = (jsonDecode(snap) as List)
+        .map((e) => ExamQuestion.fromJson(e as Map<String, dynamic>))
+        .toList();
+    _graveyard
+      ..addAll(_ctls.values)
+      ..addAll(_fns.values);
+    _ctls.clear();
+    _fns.clear();
+    _lastItem.clear();
+    _wordsOpen.clear();
+    setState(() {
+      d.questions = list;
+      _last = snap;
+    });
+    _touch();
+  }
+
+  void _doUndo() {
+    if (_undo.isEmpty) return;
+    _record();
+    if (_undo.isEmpty) return;
+    _redo.add(_snap());
+    _restore(_undo.removeLast());
+  }
+
+  void _doRedo() {
+    if (_redo.isEmpty) return;
+    _undo.add(_snap());
+    _restore(_redo.removeLast());
   }
 
   @override
@@ -241,16 +294,23 @@ class _EditorScreenState extends State<EditorScreen> {
     for (final f in _fns.values) {
       f.dispose();
     }
+    for (final o in _graveyard) {
+      if (o is TextEditingController) o.dispose();
+      if (o is FocusNode) o.dispose();
+    }
     super.dispose();
   }
 
   /// يُستدعى بعد كل تعديل: حفظ تلقائي بعد لحظة.
   void _touch({bool rebuild = false}) {
     _dirty = true;
+    if (!_saving && mounted) setState(() => _saving = true);
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 700), () {
       _dirty = false;
       _st.savePaper(d);
+      _record();
+      if (mounted) setState(() => _saving = false);
     });
     if (rebuild) setState(() {});
   }
@@ -414,6 +474,9 @@ class _EditorScreenState extends State<EditorScreen> {
     });
   }
 
+  bool _unnumbered(QType t) =>
+      t == QType.free || t == QType.poem || t == QType.passage || t == QType.verse;
+
   String _short(QType t) {
     switch (t) {
       case QType.mcq:
@@ -428,6 +491,12 @@ class _EditorScreenState extends State<EditorScreen> {
         return 'مسألة';
       case QType.free:
         return 'نص حر بلا ترقيم';
+      case QType.poem:
+        return 'أبيات شعر';
+      case QType.passage:
+        return 'نص / قطعة';
+      case QType.verse:
+        return 'آية / حديث';
     }
   }
 
@@ -688,7 +757,7 @@ class _EditorScreenState extends State<EditorScreen> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.only(top: 14, left: 6, right: 6),
-          child: Text(b.type == QType.free ? '•' : '${i + 1}.',
+          child: Text(_unnumbered(b.type) ? '•' : '${i + 1}.',
               style: const TextStyle(
                   fontWeight: FontWeight.w700, color: kMuted)),
         ),
@@ -704,11 +773,33 @@ class _EditorScreenState extends State<EditorScreen> {
               decoration: InputDecoration(
                   hintText: b.type == QType.fillBlank
                       ? 'اكتب الجملة ...... (النقاط للفراغ)'
-                      : b.type == QType.free
+                      : b.type == QType.poem
+                          ? 'اكتب صدر البيت، ثم سطراً جديداً للعجز'
+                          : b.type == QType.passage
+                              ? 'الصق أو اكتب النص / القطعة هنا...'
+                              : b.type == QType.verse
+                                  ? 'اكتب نص الآية مشكولاً كما في المصحف'
+                                  : b.type == QType.free
                           ? 'اكتب السؤال أو النص هنا...'
                           : 'اكتب نص السؤال...',
                   isDense: true),
             ),
+            if (b.type == QType.verse)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: TextFormField(
+                  key: ValueKey('ref-${p.id}'),
+                  initialValue: p.answer,
+                  textDirection: dir,
+                  onChanged: (v) {
+                    p.answer = v;
+                    _touch();
+                  },
+                  decoration: const InputDecoration(
+                      hintText: 'المرجع (اختياري): سورة المؤمنون: ١-٥',
+                      isDense: true),
+                ),
+              ),
             if (p.image != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -778,6 +869,45 @@ class _EditorScreenState extends State<EditorScreen> {
           },
         ),
       ]),
+    );
+  }
+
+  Widget _infoCard() {
+    final parts = <String>[
+      if (d.grade.trim().isNotEmpty) d.grade.trim(),
+      if (d.subject.trim().isNotEmpty) d.subject.trim(),
+      if (d.minutes > 0) '${d.minutes} دقيقة',
+    ];
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => InfoScreen(draft: d, editing: true)));
+        if (mounted) {
+          _touch();
+          setState(() {});
+        }
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: kTealBg, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Icon(Icons.edit_outlined, color: kTeal, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(d.titleText,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w800)),
+              if (parts.isNotEmpty)
+                Text(parts.join(' · '),
+                    style: const TextStyle(fontSize: 12, color: kMuted)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -861,10 +991,20 @@ class _EditorScreenState extends State<EditorScreen> {
           Text(d.titleText,
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const Text('يُحفظ تلقائياً',
-              style: TextStyle(fontSize: 12, color: kMuted)),
+          Text(_saving ? 'جارٍ الحفظ…' : 'محفوظ على الجهاز',
+              style: const TextStyle(fontSize: 12, color: kMuted)),
         ]),
         actions: [
+          IconButton(
+            tooltip: 'تراجع',
+            icon: const Icon(Icons.undo),
+            onPressed: _undo.isEmpty && _snap() == _last ? null : _doUndo,
+          ),
+          IconButton(
+            tooltip: 'إعادة',
+            icon: const Icon(Icons.redo),
+            onPressed: _redo.isEmpty ? null : _doRedo,
+          ),
           IconButton(
             tooltip: 'تصميم الورقة والترويسة',
             icon: const Icon(Icons.palette_outlined),
@@ -921,7 +1061,10 @@ class _EditorScreenState extends State<EditorScreen> {
             controller: _scroll,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-            children: [for (var i = 0; i < d.questions.length; i++) _card(i)],
+            children: [
+              _infoCard(),
+              for (var i = 0; i < d.questions.length; i++) _card(i),
+            ],
           ),
         ),
         BottomActions(children: [
