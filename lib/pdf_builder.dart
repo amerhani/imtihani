@@ -430,57 +430,94 @@ class PdfBuilder {
     final fs = st.fontSize ?? fontPt;
     pw.TextStyle small(double k) => st.copyWith(fontSize: fs * k);
     final out = <pw.Widget>[];
+    // عناصر ملتصقة (مثل س² أو √٩ + ...) تُجمع في صف واحد بلا فراغ بينها.
+    final cur = <pw.Widget>[];
+    void flush() {
+      if (cur.isEmpty) return;
+      out.add(cur.length == 1
+          ? cur.first
+          : pw.Row(
+              mainAxisSize: pw.MainAxisSize.min,
+              textDirection: pw.TextDirection.ltr,
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: List<pw.Widget>.of(cur)));
+      cur.clear();
+    }
+
+    pw.Widget inline(List<MNode> body, pw.TextStyle s) => pw.Wrap(
+        spacing: 2,
+        crossAxisAlignment: pw.WrapCrossAlignment.center,
+        children: _mathKids(body, s));
+
     for (final n in nodes) {
       if (n is MText) {
-        for (final w in n.text.split(' ')) {
-          if (w.isEmpty) continue;
-          out.add(_t(w, style: st));
+        final t = n.text;
+        if (t.isEmpty) continue;
+        if (RegExp(r'^\s').hasMatch(t)) flush();
+        final parts = t.split(RegExp(r'\s+'));
+        for (var i = 0; i < parts.length; i++) {
+          if (i > 0) flush();
+          if (parts[i].isNotEmpty) cur.add(_t(parts[i], style: st));
         }
+        if (RegExp(r'\s$').hasMatch(t)) flush();
       } else if (n is MFrac) {
         final ns = small(0.9);
-        out.add(pw.Padding(
+        cur.add(pw.Padding(
           padding: const pw.EdgeInsets.symmetric(horizontal: 2),
           child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
-            pw.Wrap(
-                spacing: 3,
-                crossAxisAlignment: pw.WrapCrossAlignment.center,
-                children: _mathKids(n.top, ns)),
+            inline(n.top, ns),
             pw.Container(
               height: 0.8,
               margin: const pw.EdgeInsets.symmetric(vertical: 1),
               color: PdfColors.black,
               constraints: pw.BoxConstraints(minWidth: fs * 1.2),
             ),
-            pw.Wrap(
-                spacing: 3,
-                crossAxisAlignment: pw.WrapCrossAlignment.center,
-                children: _mathKids(n.bottom, ns)),
+            inline(n.bottom, ns),
           ]),
         ));
       } else if (n is MRoot) {
-        out.add(pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-          if (n.index == 3) _t('3', style: small(0.6)),
-          _t('√', style: small(1.15)),
-          pw.Container(
-            padding: const pw.EdgeInsets.only(top: 1),
-            decoration: const pw.BoxDecoration(
-                border: pw.Border(top: pw.BorderSide(width: 0.8))),
-            child: pw.Wrap(
-                spacing: 3,
-                crossAxisAlignment: pw.WrapCrossAlignment.center,
-                children: _mathKids(n.body, st)),
+        final k = fs * 0.85;
+        final root = pw.CustomPaint(
+          painter: (canvas, size) {
+            final w = size.x;
+            final h = size.y;
+            canvas
+              ..setStrokeColor(PdfColors.black)
+              ..setLineWidth(0.8)
+              ..moveTo(0, h * 0.42)
+              ..lineTo(k * 0.28, h * 0.48)
+              ..lineTo(k * 0.58, 0)
+              ..lineTo(k, h - 0.4)
+              ..lineTo(w, h - 0.4)
+              ..strokePath();
+          },
+          child: pw.Padding(
+            padding: pw.EdgeInsets.only(left: k + 1, top: 3, right: 2, bottom: 1),
+            child: inline(n.body, st),
           ),
-        ]));
+        );
+        cur.add(pw.Row(
+            mainAxisSize: pw.MainAxisSize.min,
+            textDirection: pw.TextDirection.ltr,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              if (n.index == 3)
+                pw.Padding(
+                    padding: pw.EdgeInsets.only(right: 1, top: fs * 0.1),
+                    child: _t('3', style: small(0.6))),
+              root,
+            ]));
       } else if (n is MSup) {
-        out.add(pw.Transform.translate(
-            offset: PdfPoint(0, fs * 0.35),
-            child: pw.Wrap(children: _mathKids(n.body, small(0.65)))));
+        cur.add(pw.Transform.translate(
+            offset: PdfPoint(0, fs * 0.38),
+            child: inline(n.body, small(0.65))));
       } else if (n is MSub) {
-        out.add(pw.Transform.translate(
-            offset: PdfPoint(0, -fs * 0.25),
-            child: pw.Wrap(children: _mathKids(n.body, small(0.65)))));
+        cur.add(pw.Transform.translate(
+            offset: PdfPoint(0, -fs * 0.22),
+            child: inline(n.body, small(0.65))));
       }
     }
+    flush();
     return out;
   }
 

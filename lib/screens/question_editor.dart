@@ -145,6 +145,43 @@ class _EditorState extends State<_Editor> {
     setState(() {});
   }
 
+  Widget _tool(String label, IconData icon, bool on, VoidCallback f) =>
+      Expanded(
+        child: InkWell(
+          onTap: f,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 22, color: on ? kTeal : kMuted),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: on ? kTeal : kMuted)),
+            ]),
+          ),
+        ),
+      );
+
+  /// شريط ثابت أسفل السؤال: صورة، جدول، مقارنة.
+  Widget _toolBar() => ExcludeFocus(
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: kLine)),
+          ),
+          child: Row(children: [
+            _tool(_image == null ? 'صورة' : 'تغيير الصورة',
+                Icons.image_outlined, _image != null, _pickImage),
+            _tool('جدول', Icons.table_chart_outlined, _grid != null,
+                () => _newGrid(3, 3)),
+            _tool('مقارنة', Icons.compare_arrows, false,
+                () => _newGrid(4, 2, header: ['الأول', 'الثاني'])),
+          ]),
+        ),
+      );
+
   Widget _mathPad() => ExcludeFocus(
         child: Container(
           height: 46,
@@ -261,26 +298,9 @@ class _EditorState extends State<_Editor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('مرفقات السؤال (اختياري)',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          Pill(
-            label: _image == null ? 'إضافة صورة' : 'تغيير الصورة',
-            selected: _image != null,
-            onTap: _pickImage,
-          ),
-          Pill(
-            label: 'جدول',
-            selected: g != null,
-            onTap: () => _newGrid(3, 3),
-          ),
-          Pill(
-            label: 'مقارنة',
-            selected: false,
-            onTap: () => _newGrid(4, 2, header: ['الأول', 'الثاني']),
-          ),
-        ]),
+        if (_image != null || g != null)
+          const Text('مرفقات السؤال',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
         if (_image != null) ...[
           const SizedBox(height: 10),
           Row(children: [
@@ -518,6 +538,7 @@ class _EditorState extends State<_Editor> {
               ],
             ),
           ),
+          _toolBar(),
           _mathPad(),
           BottomActions(children: [
             BigButton(

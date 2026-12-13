@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import 'design_screen.dart';
 import 'done_screen.dart';
 import 'info_screen.dart';
 import 'preview_screen.dart';
@@ -599,6 +600,18 @@ class _EditorScreenState extends State<EditorScreen> {
               style: TextStyle(fontSize: 12, color: kMuted)),
         ]),
         actions: [
+          IconButton(
+            tooltip: 'تصميم الورقة والترويسة',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => DesignScreen(draft: d)));
+              if (mounted) {
+                _touch();
+                setState(() {});
+              }
+            },
+          ),
           IconButton(
             tooltip: 'معلومات الورقة',
             icon: const Icon(Icons.tune),

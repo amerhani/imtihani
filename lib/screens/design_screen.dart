@@ -7,6 +7,7 @@ import '../pdf_builder.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/header_editor.dart';
 
 const _textColors = <(String, String)>[
   ('أسود', '#000000'),
@@ -150,25 +151,11 @@ class _DesignScreenState extends State<DesignScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 8),
           SwitchRow(
-              title: 'إظهار الترويسة',
-              value: d.header.show,
-              onChanged: (v) => _chg(() => d.header.show = v)),
-          SwitchRow(
               title: 'بسم الله الرحمن الرحيم',
               value: ds.bismillah,
               onChanged: (v) => _chg(() => ds.bismillah = v)),
-          _label('حجم خط الترويسة'),
-          SegmentBar(
-            labels: HeaderOptions.labels,
-            index: d.header.scale,
-            onChanged: (i) => _chg(() => d.header.scale = i),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text(
-                'بيانات الترويسة (المدرسة، الشعار، الأسماء...) تعدّلها من "معلومات الورقة".',
-                style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
-          ),
+          const SizedBox(height: 8),
+          HeaderEditor(draft: d, onChanged: () => _chg()),
         ]);
       default:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
