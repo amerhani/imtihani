@@ -97,20 +97,130 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
+  /// نافذة صغيرة لخيارات الجدول فقط: صفوف وأعمدة وخلايا، ثم إضافة والرجوع للكتابة.
   Future<void> _tableFor(Question p, Branch b, {required bool compare}) async {
-    p.table ??= compare
-        ? [
-            ['الأول', 'الثاني'],
-            ['', ''],
-            ['', ''],
-            ['', ''],
-          ]
-        : [
-            ['', '', ''],
-            ['', '', ''],
-            ['', '', ''],
-          ];
-    await _openFull(b, p);
+    final init = p.table ??
+        (compare
+            ? [
+                ['الأول', 'الثاني'],
+                ['', ''],
+                ['', ''],
+                ['', ''],
+              ]
+            : [
+                ['', '', ''],
+                ['', '', ''],
+                ['', '', ''],
+              ]);
+    final grid = [
+      for (final r in init) [for (final c in r) TextEditingController(text: c)],
+    ];
+    final res = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        void addRow() => set(() => grid.add([
+              for (var i = 0; i < grid.first.length; i++)
+                TextEditingController()
+            ]));
+        void delRow() {
+          if (grid.length > 1) set(() => grid.removeLast().forEach((c) => c.dispose()));
+        }
+
+        void addCol() => set(() {
+              for (final r in grid) {
+                r.add(TextEditingController());
+              }
+            });
+        void delCol() {
+          if (grid.first.length > 1) {
+            set(() {
+              for (final r in grid) {
+                r.removeLast().dispose();
+              }
+            });
+          }
+        }
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 16),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(compare ? 'جدول مقارنة' : 'جدول',
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w800)),
+              ),
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: EdgeInsets.only(top: 4, bottom: 10),
+                  child: Text(
+                      'الصف الأول رؤوس الأعمدة. الخلية الفارغة يملؤها الطالب.',
+                      style: TextStyle(fontSize: 13, color: kMuted)),
+                ),
+              ),
+              for (final r in grid)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    for (final c in r)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: TextField(
+                            controller: c,
+                            decoration: const InputDecoration(isDense: true),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                _small('صف', Icons.add, addRow),
+                _small('صف', Icons.remove, delRow),
+                _small('عمود', Icons.add, addCol),
+                _small('عمود', Icons.remove, delCol),
+              ]),
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx, 'del'),
+                      child: Text(p.table == null ? 'إلغاء' : 'حذف الجدول')),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx, 'ok'),
+                      child: Text(p.table == null ? 'إضافة' : 'حفظ')),
+                ),
+              ]),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (res == 'ok') {
+      setState(() => p.table = [
+            for (final r in grid) [for (final c in r) c.text],
+          ]);
+      _touch();
+    } else if (res == 'del' && p.table != null) {
+      setState(() => p.table = null);
+      _touch();
+    }
+    for (final r in grid) {
+      for (final c in r) {
+        c.dispose();
+      }
+    }
   }
 
   @override
@@ -633,7 +743,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   Text('جدول ${p.table!.length}×${p.table!.first.length}',
                       style: const TextStyle(fontSize: 12, color: kMuted)),
                   TextButton(
-                      onPressed: () => _openFull(b, p),
+                      onPressed: () => _tableFor(p, b, compare: false),
                       child: const Text('تعديل')),
                   TextButton(
                     onPressed: () {
