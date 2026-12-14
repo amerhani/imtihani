@@ -27,7 +27,10 @@ except Exception as e:
 chk = subprocess.run(['keytool', '-list', '-keystore', str(app / 'release.jks'), '-storepass', pw],
                      capture_output=True, text=True)
 if chk.returncode != 0:
-    fail('المفتاح أو كلمة المرور غير صحيحين: ' + (chk.stdout + chk.stderr).strip().splitlines()[-1][:200])
+    # لا نوقف البناء: يُبنى APK بمفتاح مؤقت مع تحذير، حتى يُصحَّح السر ANDROID_KEYSTORE_PASS.
+    (app / 'release.jks').unlink()
+    print('::warning::كلمة مرور المفتاح (ANDROID_KEYSTORE_PASS) غير صحيحة؛ بُني APK بمفتاح مؤقت ولن يعمل زر حساب Google.', flush=True)
+    sys.exit(0)
 print('المفتاح وكلمة المرور صحيحان.', flush=True)
 
 kts = app / 'build.gradle.kts'

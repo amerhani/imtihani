@@ -59,8 +59,8 @@ Future<bool> requireEmail(BuildContext context) async {
                           });
                         }
                       },
-                icon: const Icon(Icons.account_circle_outlined),
-                label: const Text('المتابعة بحسابي في الهاتف'),
+                icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                label: const Text('المتابعة بحساب Google'),
               ),
             ),
             const SizedBox(height: 12),
