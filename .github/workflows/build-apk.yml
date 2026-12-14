@@ -30,6 +30,12 @@ jobs:
       - name: App name on the phone
         run: sed -i 's/android:label="imtihani"/android:label="امتحاني"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Stable release signing (same key for every version)
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: python3 tool/sign_android.py
+
       - run: flutter pub get
 
       - name: Analyze (errors shown as annotations)

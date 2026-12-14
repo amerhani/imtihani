@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../cloud.dart';
+import '../google_login.dart';
 import '../theme.dart';
 
 /// الحساب: دخول أو إنشاء حساب بالإيميل، وللمدير إحصائيات المشتركين.
@@ -80,6 +82,39 @@ class _AccountScreenState extends State<AccountScreen> {
               'اكتب إيميلك فقط، بدون كلمة سر. نستعمله لنعرف عدد مستخدمي التطبيق. إذا دخلت بنفس الإيميل من هاتف آخر أو حاسوب تُحسب مرة واحدة.',
               style: TextStyle(color: kMuted, fontSize: 13)),
           const SizedBox(height: 16),
+          if (googleLoginAvailable) ...[
+            FilledButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _busy = true;
+                        _msg = null;
+                      });
+                      String? e;
+                      try {
+                        final em = await pickGoogleEmail();
+                        e = em == null ? '' : await c.join(em);
+                      } on PlatformException catch (x) {
+                        e = 'تعذّر الدخول بحساب Google (${x.code}). اكتب إيميلك يدوياً.';
+                      }
+                      if (!mounted) return;
+                      setState(() {
+                        _busy = false;
+                        _msg = (e == null || e.isEmpty) ? null : e;
+                      });
+                      if (e == null && Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+              icon: const Icon(Icons.account_circle_outlined),
+              label: const Text('المتابعة بحسابي في الهاتف'),
+            ),
+            const SizedBox(height: 12),
+            const Text('أو اكتب إيميلك:',
+                style: TextStyle(fontSize: 13, color: kMuted)),
+            const SizedBox(height: 6),
+          ],
           AutofillGroup(
             child: TextField(
               controller: _email,
@@ -90,7 +125,7 @@ class _AccountScreenState extends State<AccountScreen> {
               decoration: const InputDecoration(
                   labelText: 'الإيميل',
                   hintText: 'name@gmail.com',
-                  helperText: 'المس الحقل ليظهر إيميلك المحفوظ في الهاتف'),
+),
             ),
           ),
           if (_msg != null)
