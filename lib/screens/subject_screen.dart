@@ -22,9 +22,12 @@ const _subjects = <(String, String, String, bool)>[
 
 /// الخطوة 2: اختيار المادة.
 class SubjectScreen extends StatelessWidget {
-  const SubjectScreen({super.key, required this.draft});
+  const SubjectScreen({super.key, required this.draft, this.mode});
 
   final ExamDraft draft;
+
+  /// null: يتابع إلى «كيف تبدأ؟»، 'blank': ورقة فارغة مباشرة، 'template': القوالب مباشرة.
+  final String? mode;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +66,11 @@ class SubjectScreen extends StatelessWidget {
                     onTap: () {
                       draft.subject = s.$2;
                       draft.lang = s.$4 ? 'en' : 'ar';
+                      if (mode != null) {
+                        StartScreen.go(context, draft,
+                            sample: mode == 'template');
+                        return;
+                      }
                       Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => StartScreen(draft: draft)));
                     },

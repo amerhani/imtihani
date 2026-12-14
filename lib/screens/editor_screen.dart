@@ -42,6 +42,7 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _dirty = false;
   final Set<Branch> _wordsOpen = {};
   final _scroll = ScrollController();
+  int _cur = 0;
   final _mode = ScriptMode();
   final Map<String, TextEditingController> _ctls = {};
   final Map<String, FocusNode> _fns = {};
@@ -467,13 +468,13 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
     );
     if (t == null) return;
-    setState(() => d.questions.add(ExamQuestion(branches: [Branch(type: t)])));
+    setState(() {
+      d.questions.add(ExamQuestion(branches: [Branch(type: t)]));
+      _cur = d.questions.length - 1;
+    });
     _touch();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-      }
+      if (_scroll.hasClients) _scroll.jumpTo(0);
     });
   }
 
@@ -575,6 +576,10 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
     );
     if (k == null || !mounted) return;
+    await _applyAction(k, qi, b);
+  }
+
+  Future<void> _applyAction(String k, int qi, Branch b) async {
     final tgt = b.picked.isNotEmpty ? b.picked.last : null;
     switch (k) {
       case 'branch':
@@ -1165,6 +1170,100 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  Widget _tabs() {
+    final n = d.questions.length;
+    final cur = _cur.clamp(0, n - 1);
+    return Container(
+      height: 52,
+      color: kBg,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        children: [
+          for (var i = 0; i < n; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  setState(() => _cur = i);
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == cur ? kTeal : kTealBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text('س${i + 1}',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: i == cur ? Colors.white : kTeal)),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _addQuestion,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kTeal),
+                ),
+                child: const Icon(Icons.add, color: kTeal, size: 20),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// شريط إضافة ثابت أسفل الشاشة: يعمل على السؤال المحدد.
+  Widget _quickStrip() {
+    final qi = _cur.clamp(0, d.questions.length - 1);
+    final q = d.questions[qi];
+    final b = q.branches.last;
+    Widget chip(String l, String k) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+          child: ActionChip(
+            label: Text(l,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: kTeal, fontSize: 13)),
+            backgroundColor: kTealBg,
+            side: BorderSide.none,
+            onPressed: () => k == 'more'
+                ? _addToQuestion(qi, b)
+                : _applyAction(k, qi, b),
+          ),
+        );
+    return Container(
+      color: Colors.white,
+      height: 52,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        children: [
+          chip('فرع', 'branch'),
+          chip('معادلة', 'eq'),
+          chip('جدول', 'table'),
+          chip('صورة', 'image'),
+          chip('أبيات', 'poem'),
+          chip('آية', 'verse'),
+          chip('نص / قطعة', 'passage'),
+          chip('مطابقة', 'match'),
+          chip('المزيد', 'more'),
+        ],
+      ),
+    );
+  }
+
   Widget _infoCard() {
     final parts = <String>[
       if (d.grade.trim().isNotEmpty) d.grade.trim(),
@@ -1349,6 +1448,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 style: const TextStyle(fontSize: 12, color: kMuted)),
           ]),
         ),
+        _tabs(),
         Expanded(
           child: ListView(
             controller: _scroll,
@@ -1356,15 +1456,16 @@ class _EditorScreenState extends State<EditorScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
             children: [
               _infoCard(),
-              for (var i = 0; i < d.questions.length; i++) _card(i),
+              _card(_cur.clamp(0, d.questions.length - 1)),
             ],
           ),
         ),
         if (_activeQ != null) _fmtBar(),
+        _quickStrip(),
         BottomActions(children: [
           Row(children: [
             Expanded(
-              flex: 3,
+              flex: 2,
               child: _barBtn('معاينة', Icons.description_outlined, false, () {
                 _syncTotal();
                 Navigator.of(context).push(MaterialPageRoute(
@@ -1373,14 +1474,9 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              flex: 4,
-              child: _barBtn('أضف سؤالاً', Icons.add, true, _addQuestion),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
               flex: 3,
               child: _barBtn(widget.editing ? 'تم' : 'التالي',
-                  Icons.arrow_back, false, _forward),
+                  Icons.arrow_back, true, _forward),
             ),
           ]),
         ]),

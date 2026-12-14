@@ -69,109 +69,157 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final items = _items(s);
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          children: [
-            Row(children: [
-              const Spacer(),
-              IconButton(
-                tooltip: 'الإعدادات',
-                icon: const Icon(Icons.settings_outlined, color: kMuted),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(title: const Text('الإعدادات')),
-                    body: const SettingsTab(),
+    void start(String? mode) => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SubjectScreen(draft: s.newDraft(), mode: mode)));
+    Widget quick(String label, IconData icon, VoidCallback on) => Expanded(
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            elevation: 2,
+            shadowColor: const Color(0x331F4FA3),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: on,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(
+                        color: kTealBg, shape: BoxShape.circle),
+                    child: Icon(icon, color: kTeal),
                   ),
-                )),
+                  const SizedBox(height: 8),
+                  Text(label,
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w800)),
+                ]),
               ),
-            ]),
-            Center(
-              child: Container(
-                width: 76,
-                height: 76,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: kTeal, borderRadius: BorderRadius.circular(22)),
-                child: const Text('امت',
+            ),
+          ),
+        );
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              color: kTeal,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+            ),
+            padding: EdgeInsets.fromLTRB(
+                20, MediaQuery.of(context).padding.top + 10, 20, 56),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Text('امتحاني',
+                      style: TextStyle(color: Colors.white70, fontSize: 14)),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'مشاركة التطبيق',
+                    icon: const Icon(Icons.share_outlined, color: Colors.white),
+                    onPressed: () async {
+                      await Clipboard.setData(const ClipboardData(
+                          text:
+                              'امتحاني - اصنع ورقة أسئلة جاهزة للطباعة: $_appLink'));
+                      if (context.mounted) snack(context, 'تم نسخ رابط التطبيق.');
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'الإعدادات',
+                    icon: const Icon(Icons.settings_outlined,
+                        color: Colors.white),
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('الإعدادات')),
+                        body: const SettingsTab(),
+                      ),
+                    )),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                const Text('ماذا تريد أن تجهّز اليوم؟',
                     style: TextStyle(
                         color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Center(
-              child: Text('أوراق الأسئلة الامتحانية',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-                'اكتب أسئلتك على الهاتف، وامتحاني يرتّبها لك في ورقة A4 جاهزة للطباعة.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: kMuted, height: 1.7)),
-            const SizedBox(height: 16),
-            BigButton(
-              label: 'إنشاء جديد',
-              icon: Icons.add,
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SubjectScreen(draft: s.newDraft()))),
-            ),
-            const SizedBox(height: 10),
-            BigButton(
-              label: 'مشاركة التطبيق',
-              icon: Icons.share_outlined,
-              outlined: true,
-              onPressed: () async {
-                await Clipboard.setData(const ClipboardData(
-                    text: 'امتحاني - اصنع ورقة أسئلة جاهزة للطباعة: $_appLink'));
-                if (context.mounted) snack(context, 'تم نسخ رابط التطبيق.');
-              },
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'ابحث في مستنداتك: اسم المستند أو المادة',
-              ),
-            ),
-            const SizedBox(height: 12),
-            SegmentBar(
-              labels: const ['آخر تعديل', 'تاريخ الإنشاء', 'الاسم'],
-              index: _sort,
-              onChanged: (i) => setState(() => _sort = i),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('مستنداتي',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                Text('${items.length} مستند',
-                    style: const TextStyle(fontSize: 13, color: kMuted)),
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900)),
               ],
             ),
-            const SizedBox(height: 10),
-            if (items.isEmpty)
-              const AppCard(
-                child: Text('لا توجد مستندات بعد. اضغط "إنشاء جديد" للبدء.',
-                    style: TextStyle(color: kMuted, height: 1.6)),
-              ),
-            for (final d in items) ...[
-              _DocCard(
-                draft: d,
-                onOpen: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => DoneScreen(draft: d, isNew: false))),
-                onDelete: () => _delete(s, d),
-              ),
-              const SizedBox(height: 10),
-            ],
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Transform.translate(
+              offset: const Offset(0, -34),
+              child: Row(children: [
+                quick('ورقة فارغة', Icons.note_add_outlined,
+                    () => start('blank')),
+                const SizedBox(width: 10),
+                quick('من قالب', Icons.auto_awesome_outlined,
+                    () => start('template')),
+                const SizedBox(width: 10),
+                quick('حسب المادة', Icons.menu_book_outlined, () => start(null)),
+              ]),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'ابحث في أوراقك: الاسم أو المادة',
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('أوراقي (${items.length})',
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    PopupMenuButton<int>(
+                      onSelected: (i) => setState(() => _sort = i),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 0, child: Text('آخر تعديل')),
+                        PopupMenuItem(value: 1, child: Text('تاريخ الإنشاء')),
+                        PopupMenuItem(value: 2, child: Text('الاسم')),
+                      ],
+                      child: Chip(
+                        label: Text(
+                            const ['آخر تعديل', 'تاريخ الإنشاء', 'الاسم'][_sort]),
+                        avatar: const Icon(Icons.sort, size: 16),
+                        backgroundColor: kTealBg,
+                        side: BorderSide.none,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (items.isEmpty)
+                  const AppCard(
+                    child: Text('لا توجد أوراق بعد. اختر طريقة من الأعلى للبدء.',
+                        style: TextStyle(color: kMuted, height: 1.6)),
+                  ),
+                for (final d in items) ...[
+                  _DocCard(
+                    draft: d,
+                    onOpen: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => DoneScreen(draft: d, isNew: false))),
+                    onDelete: () => _delete(s, d),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -20,7 +20,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('إنشاء جديد'), findsOneWidget);
-    expect(find.text('مستنداتي'), findsOneWidget);
+    expect(find.text('ورقة فارغة'), findsOneWidget);
+    expect(find.textContaining('أوراقي'), findsOneWidget);
   });
 }

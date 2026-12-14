@@ -13,7 +13,8 @@ class StartScreen extends StatelessWidget {
 
   final ExamDraft draft;
 
-  void _go(BuildContext context, {required bool sample}) {
+  static void go(BuildContext context, ExamDraft draft,
+      {required bool sample}) {
     final d = draft;
     if (sample) {
       Navigator.of(context).push(
@@ -91,9 +92,9 @@ class StartScreen extends StatelessWidget {
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
           _card(context, 'ورقة فارغة', 'ابدأ بالكتابة مباشرة، والترقيم والتنسيق تلقائي.',
-              Icons.note_add_outlined, () => _go(context, sample: false)),
+              Icons.note_add_outlined, () => go(context, draft, sample: false)),
           _card(context, 'من قالب تجريبي', 'مثال جاهز للمادة تعدّله كما تشاء.',
-              Icons.auto_awesome_outlined, () => _go(context, sample: true)),
+              Icons.auto_awesome_outlined, () => go(context, draft, sample: true)),
         ],
       ),
     );
