@@ -51,7 +51,7 @@ class _EditorScreenState extends State<EditorScreen> {
   Branch? _activeB;
 
   TextEditingController _ctl(Question p) => _ctls.putIfAbsent(p.id, () {
-        final c = TextEditingController(text: p.text);
+        final c = StyledController(text: p.text);
         c.addListener(() {
           if (p.text != c.text) {
             p.text = c.text;
@@ -738,14 +738,14 @@ class _EditorScreenState extends State<EditorScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
-                _fmtBtn('غامق  B', () => _wrapSel('**', '**'), strong: true),
-                _fmtBtn('خط تحته  U', () => _wrapSel('__', '__')),
+                _fmtBtn('∫ معادلة', () => _inlineEq(false), strong: true),
+                _fmtBtn('H₂O كيمياء', () => _inlineEq(true), strong: true),
+                _fmtBtn('B غامق', () => _wrapSel('**', '**'), strong: true),
+                _fmtBtn('U خط تحته', () => _wrapSel('__', '__')),
                 _fmtBtn(_harakat ? 'إخفاء التشكيل' : 'تشكيل',
                     () => setState(() => _harakat = !_harakat)),
                 _fmtBtn('فراغ ....', () => _putAt(_actC, '............')),
                 _fmtBtn('﴿ آية ﴾', () => _wrapSel('﴿', '﴾')),
-                _fmtBtn('معادلة ∫', () => _inlineEq(false)),
-                _fmtBtn('كيمياء H₂O', () => _inlineEq(true)),
               ],
             ),
           ),
@@ -1461,7 +1461,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ),
         if (_activeQ != null) _fmtBar(),
-        _quickStrip(),
+        if (_activeQ == null) _quickStrip(),
         BottomActions(children: [
           Row(children: [
             Expanded(
@@ -1482,5 +1482,39 @@ class _EditorScreenState extends State<EditorScreen> {
         ]),
       ]),
     );
+  }
+}
+
+
+/// حقل نص يُظهر **الغامق** و __الخط تحته__ بصرياً أثناء الكتابة (العلامات باهتة).
+class StyledController extends TextEditingController {
+  StyledController({super.text});
+
+  @override
+  TextSpan buildTextSpan(
+      {required BuildContext context,
+      TextStyle? style,
+      required bool withComposing}) {
+    final base = style ?? const TextStyle();
+    final dim = base.copyWith(color: const Color(0x44000000), fontWeight: FontWeight.w400);
+    final spans = <InlineSpan>[];
+    final re = RegExp(r'\*\*(.+?)\*\*|__(.+?)__', dotAll: true);
+    var last = 0;
+    for (final m in re.allMatches(text)) {
+      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
+      final bold = m.group(1) != null;
+      final inner = (bold ? m.group(1) : m.group(2))!;
+      final mark = bold ? '**' : '__';
+      spans.add(TextSpan(text: mark, style: dim));
+      spans.add(TextSpan(
+          text: inner,
+          style: bold
+              ? const TextStyle(fontWeight: FontWeight.w900)
+              : const TextStyle(decoration: TextDecoration.underline)));
+      spans.add(TextSpan(text: mark, style: dim));
+      last = m.end;
+    }
+    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    return TextSpan(style: base, children: spans);
   }
 }
