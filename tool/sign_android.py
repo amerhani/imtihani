@@ -8,6 +8,11 @@ def fail(msg):
 
 b64 = re.sub(r'\s+', '', os.environ.get('ANDROID_KEYSTORE_B64', ''))
 pw = os.environ.get('ANDROID_KEYSTORE_PASS', '').strip()
+# المفتاح نفسه محفوظ مشفّراً في tool/release.jks (لا يُفتح إلا بكلمة المرور السرية)،
+# ويُستعمل إذا لم يكن ANDROID_KEYSTORE_B64 صالحاً.
+repo_key = pathlib.Path('tool/release.jks')
+if len(b64) < 1000 and repo_key.exists():
+    b64 = base64.b64encode(repo_key.read_bytes()).decode()
 if not b64 or not pw:
     print('::warning::لا يوجد مفتاح توقيع في أسرار GitHub؛ سيُوقَّع APK بمفتاح مؤقت.')
     sys.exit(0)
