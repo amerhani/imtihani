@@ -600,10 +600,18 @@ class _EditorScreenState extends State<EditorScreen> {
         await _addEquation(qi, b, true);
         break;
       case 'table':
-        if (tgt != null) await _tableFor(tgt, b, compare: false);
+        if (tgt != null) {
+          await _tableFor(tgt, b, compare: false);
+        } else {
+          _needItem();
+        }
         break;
       case 'image':
-        if (tgt != null) await _pickImageFor(tgt);
+        if (tgt != null) {
+          await _pickImageFor(tgt);
+        } else {
+          _needItem();
+        }
         break;
       case 'mcq':
         _branchOfType(qi, b, QType.mcq);
@@ -837,6 +845,16 @@ class _EditorScreenState extends State<EditorScreen> {
     if (r == null) return;
     setState(() => b.lines = r);
     _touch();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(r == 0
+            ? 'لن تُترك أسطر إجابة تحت فقرات هذا الفرع'
+            : 'سيُترك $r ${r == 1 ? 'سطر' : (r == 2 ? 'سطران' : 'أسطر')} للإجابة تحت كل فقرة. اضغط «معاينة» لرؤيتها.')));
+  }
+
+  void _needItem() {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('اكتب نقطة في هذا الفرع أولاً، ثم أضف إليها الجدول أو الصورة')));
   }
 
   Future<void> _changeType(int qi, int bi) async {
@@ -1004,7 +1022,7 @@ class _EditorScreenState extends State<EditorScreen> {
             if (!d.autoMarks) _syncTotal();
             _touch();
           }),
-          _small('أسطر إجابة', Icons.notes, () => _lines(b)),
+          _small(b.lines != null && b.lines! > 0 ? 'أسطر إجابة (${b.lines})' : 'أسطر إجابة', Icons.notes, () => _lines(b)),
           _small('كلمات', Icons.menu_book_outlined, () {
             setState(() => showWords && b.words.isEmpty
                 ? _wordsOpen.remove(b)

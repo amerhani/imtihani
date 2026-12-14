@@ -185,7 +185,8 @@ class PdfBuilder {
         brs.add(_Br(b.type, b.marks, items,
             instruction: b.instruction.trim(),
             words: b.words.trim(),
-            lines: draft.answerOnPaper ? b.lineCount : 0));
+            // أسطر يحددها المدرس بنفسه تُطبع دائماً؛ الافتراضية فقط تتبع خيار الإجابة على الورقة.
+            lines: b.lines ?? (draft.answerOnPaper ? b.lineCount : 0)));
       }
       out.add(_Q(brs, q.title.trim()));
     }
@@ -865,7 +866,9 @@ class PdfBuilder {
             decoration: const pw.BoxDecoration(
               border: pw.Border(
                 bottom: pw.BorderSide(
-                    width: 0.6, style: pw.BorderStyle.dotted),
+                    width: 0.9,
+                    color: PdfColor.fromInt(0xFF555555),
+                    style: pw.BorderStyle.dashed),
               ),
             ),
           ),
