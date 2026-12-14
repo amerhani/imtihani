@@ -80,12 +80,18 @@ class _AccountScreenState extends State<AccountScreen> {
               'اكتب إيميلك فقط، بدون كلمة سر. نستعمله لنعرف عدد مستخدمي التطبيق. إذا دخلت بنفس الإيميل من هاتف آخر أو حاسوب تُحسب مرة واحدة.',
               style: TextStyle(color: kMuted, fontSize: 13)),
           const SizedBox(height: 16),
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            textDirection: TextDirection.ltr,
-            decoration: const InputDecoration(
-                labelText: 'الإيميل', hintText: 'name@gmail.com'),
+          AutofillGroup(
+            child: TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.done,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(
+                  labelText: 'الإيميل',
+                  hintText: 'name@gmail.com',
+                  helperText: 'المس الحقل ليظهر إيميلك المحفوظ في الهاتف'),
+            ),
           ),
           if (_msg != null)
             Padding(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../cloud.dart';
@@ -23,13 +24,20 @@ Future<bool> requireEmail(BuildContext context) async {
               'مرة واحدة فقط، بدون رمز ولا كلمة سر. نستعمله لمعرفة عدد مستخدمي التطبيق وإبلاغك بالتحديثات.',
               style: TextStyle(fontSize: 13, color: kMuted)),
           const SizedBox(height: 12),
-          TextField(
-            controller: ctl,
-            autofocus: true,
-            keyboardType: TextInputType.emailAddress,
-            textDirection: TextDirection.ltr,
-            decoration: InputDecoration(
-                hintText: 'name@gmail.com', errorText: err),
+          // AutofillHints.email: يقترح الهاتف (أو المتصفح) الإيميل المحفوظ فيه بلمسة واحدة.
+          AutofillGroup(
+            child: TextField(
+              controller: ctl,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.done,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                  hintText: 'name@gmail.com',
+                  helperText: 'المس الحقل ليظهر إيميلك المحفوظ في الهاتف',
+                  errorText: err),
+            ),
           ),
         ]),
         actions: [
@@ -46,6 +54,7 @@ Future<bool> requireEmail(BuildContext context) async {
                     });
                     final e = await cloud.join(ctl.text);
                     if (e == null) {
+                      TextInput.finishAutofillContext();
                       if (ctx.mounted) Navigator.pop(ctx, true);
                     } else {
                       set(() {
