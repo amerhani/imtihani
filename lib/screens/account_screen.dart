@@ -32,7 +32,8 @@ class _AccountScreenState extends State<AccountScreen> {
       _busy = true;
       _msg = null;
     });
-    final e = await c.auth(_email.text, _pw.text, create: false);
+    final em = c.signedIn ? c.email : _email.text;
+    final e = await c.auth(em, _pw.text, create: false);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -68,6 +69,31 @@ class _AccountScreenState extends State<AccountScreen> {
               icon: const Icon(Icons.insights),
               label: const Text('إحصائيات المشتركين'),
             ),
+          if (c.isAdminEmail && !c.isAdmin) ...[
+            const Text(
+                'لعرض إحصائيات المشتركين ادخل بكلمة سر المدير:',
+                style: TextStyle(fontSize: 13, color: kMuted)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _pw,
+              obscureText: true,
+              textDirection: TextDirection.ltr,
+              decoration:
+                  const InputDecoration(labelText: 'كلمة سر المدير'),
+            ),
+            if (_msg != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child:
+                    Text(_msg!, style: const TextStyle(color: Colors.red)),
+              ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _submit(c),
+              icon: const Icon(Icons.lock_open),
+              label: const Text('دخول المدير'),
+            ),
+          ],
           const SizedBox(height: 8),
           OutlinedButton(
               onPressed: () async {
@@ -247,7 +273,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                      'تعذّر جلب البيانات. تأكد من قواعد Firestore وإيميل المدير.',
+                      'تعذّر جلب البيانات. تأكد من الإنترنت، ثم اخرج وادخل من جديد بكلمة سر المدير.',
                       textAlign: TextAlign.center),
                 ))
               : Column(children: [

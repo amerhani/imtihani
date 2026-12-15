@@ -24,10 +24,21 @@ class Cloud extends ChangeNotifier {
     c._uid = p.getString('cloud.uid');
     c._idToken = p.getString('cloud.id');
     c._refresh = p.getString('cloud.refresh');
+    c._adminSession = p.getString('cloud.admin') == '1';
     return c;
   }
 
   String? _email, _uid, _idToken, _refresh;
+
+  /// جلسة دخلت بكلمة سر المدير (رمزها يحمل الإيميل فتقبله قواعد Firestore).
+  /// الدخول بالإيميل فقط جلسة مجهولة لا تسمح بقراءة قائمة المشتركين.
+  bool _adminSession = false;
+
+  /// الإيميل هو إيميل المدير (حتى لو لم يدخل بكلمة السر بعد).
+  bool get isAdminEmail =>
+      kAdminEmail.isNotEmpty &&
+      signedIn &&
+      email.toLowerCase() == kAdminEmail.toLowerCase();
 
   bool get enabled => kFbApiKey.isNotEmpty && kFbProjectId.isNotEmpty;
   bool get signedIn => _uid != null && _refresh != null && _email != null;
@@ -39,7 +50,8 @@ class Cloud extends ChangeNotifier {
   bool get isAdmin =>
       kAdminEmail.isNotEmpty &&
       signedIn &&
-      email.toLowerCase() == kAdminEmail.toLowerCase();
+      email.toLowerCase() == kAdminEmail.toLowerCase() &&
+      _adminSession;
 
   Future<void> _save() async {
     Future<void> put(String k, String? v) async =>
@@ -48,6 +60,7 @@ class Cloud extends ChangeNotifier {
     await put('cloud.uid', _uid);
     await put('cloud.id', _idToken);
     await put('cloud.refresh', _refresh);
+    await put('cloud.admin', _adminSession ? '1' : null);
   }
 
   String _err(String body) {
@@ -88,6 +101,7 @@ class Cloud extends ChangeNotifier {
       _uid = j['localId'] as String?;
       _idToken = j['idToken'] as String?;
       _refresh = j['refreshToken'] as String?;
+      _adminSession = true;
       await _save();
       notifyListeners();
       await touch();
@@ -117,6 +131,7 @@ class Cloud extends ChangeNotifier {
         _idToken = j['idToken'] as String?;
         _refresh = j['refreshToken'] as String?;
       }
+      if (_email != e) _adminSession = false;
       _email = e;
       await _save();
       notifyListeners();
@@ -143,6 +158,7 @@ class Cloud extends ChangeNotifier {
 
   Future<void> signOut() async {
     _email = _uid = _idToken = _refresh = null;
+    _adminSession = false;
     await _save();
     notifyListeners();
   }
