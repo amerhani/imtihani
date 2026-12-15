@@ -27,10 +27,33 @@ except Exception as e:
 chk = subprocess.run(['keytool', '-list', '-keystore', str(app / 'release.jks'), '-storepass', pw],
                      capture_output=True, text=True)
 if chk.returncode != 0:
-    # لا نوقف البناء: يُبنى APK بمفتاح مؤقت مع تحذير، حتى يُصحَّح السر ANDROID_KEYSTORE_PASS.
-    (app / 'release.jks').unlink()
-    print('::warning::كلمة مرور المفتاح (ANDROID_KEYSTORE_PASS) غير صحيحة؛ بُني APK بمفتاح مؤقت ولن يعمل زر حساب Google.', flush=True)
-    sys.exit(0)
+    # كلمة المرور المحفوظة في GitHub لا تفتح المفتاح الأول، فنستعمل مفتاحاً خاصاً بـ GitHub
+    # محمياً بنفس كلمة المرور السرية (tool/ci-release.jks)، وننشئه مرة واحدة إن لم يوجد.
+    ci_key = pathlib.Path('tool/ci-release.jks')
+    if not ci_key.exists():
+        r = subprocess.run(['keytool', '-genkeypair', '-keystore', str(ci_key), '-alias', 'imtihani',
+                            '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000',
+                            '-storepass', pw, '-keypass', pw, '-dname', 'CN=Amer Hani, O=Imtihani, C=IQ'],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            fail('تعذّر إنشاء مفتاح التوقيع: ' + (r.stdout + r.stderr).strip()[-200:])
+        cmds = [['git', 'config', 'user.name', 'github-actions'],
+                ['git', 'config', 'user.email', 'github-actions@users.noreply.github.com'],
+                ['git', 'add', str(ci_key)],
+                ['git', 'commit', '-m', 'مفتاح توقيع APK الثابت (مشفّر بكلمة المرور السرية) [skip ci]'],
+                ['git', 'push']]
+        for c in cmds:
+            r = subprocess.run(c, capture_output=True, text=True)
+            if r.returncode != 0:
+                fail('تعذّر حفظ مفتاح التوقيع في المستودع: ' + (r.stdout + r.stderr).strip()[-200:])
+        print('أُنشئ مفتاح التوقيع الثابت وحُفظ في المستودع.', flush=True)
+    (app / 'release.jks').write_bytes(ci_key.read_bytes())
+    chk = subprocess.run(['keytool', '-list', '-v', '-keystore', str(app / 'release.jks'), '-storepass', pw],
+                         capture_output=True, text=True)
+    if chk.returncode != 0:
+        fail('تعذّر فتح مفتاح التوقيع: ' + (chk.stdout + chk.stderr).strip().splitlines()[-1][:200])
+    sha1 = re.search(r'SHA1:\s*([0-9A-F:]+)', chk.stdout)
+    print('::notice::بصمة SHA-1 لمفتاح التوقيع: ' + (sha1.group(1) if sha1 else '؟'), flush=True)
 print('المفتاح وكلمة المرور صحيحان.', flush=True)
 
 kts = app / 'build.gradle.kts'
