@@ -290,6 +290,8 @@ class PdfBuilder {
 
   pw.MultiPage _examPage(List<_Q> questions, String modelLabel) {
     final h = draft.header;
+    // علامة العين: إخفاء حرف النموذج (A/B) من ورقة الطالب.
+    if (!h.model) modelLabel = '';
     final base = pw.TextStyle(fontSize: fontPt, lineSpacing: 2);
     final titleSize = fontPt + const [3.0, 5.0, 7.0][h.scale.clamp(0, 2).toInt()];
     final head = _headerBlock(modelLabel);

@@ -463,6 +463,9 @@ class HeaderOptions {
   /// جملة "أجب عن جميع الأسئلة".
   bool instruction = true;
 
+  /// إظهار حرف النموذج (A أو B) على ورقة الأسئلة.
+  bool model = true;
+
   /// أسماء أسفل الورقة (مدرس المادة ومدير المدرسة).
   bool teacher = true;
   bool year = true;
@@ -489,6 +492,7 @@ class HeaderOptions {
         'section': section,
         'date': date,
         'instruction': instruction,
+        'model': model,
         'note': note,
         'teacher': teacher,
         'year': year,
@@ -515,6 +519,7 @@ class HeaderOptions {
     h.section = (j['section'] as bool?) ?? legacyStudent ?? true;
     h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
+    h.model = (j['model'] as bool?) ?? true;
     h.year = (j['year'] as bool?) ?? true;
     h.course = (j['course'] as bool?) ?? true;
     h.teacher = (j['teacher'] as bool?) ?? true;

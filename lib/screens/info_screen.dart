@@ -471,9 +471,30 @@ class _InfoScreenState extends State<InfoScreen> {
                       onChanged: (v) => setState(() => d.design.separator = v),
                     ),
                     const SizedBox(height: 8),
-                    const Text('نموذج الورقة',
-                        style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w700)),
+                    Row(children: [
+                      const Expanded(
+                        child: Text('نموذج الورقة',
+                            style: TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700)),
+                      ),
+                      IconButton(
+                        tooltip: 'إظهار/إخفاء حرف النموذج في الورقة',
+                        icon: Icon(
+                            d.header.model
+                                ? Icons.visibility
+                                : Icons.visibility_off,
+                            color: d.header.model ? kTeal : kMuted),
+                        onPressed: () => setState(
+                            () => d.header.model = !d.header.model),
+                      ),
+                    ]),
+                    if (!d.header.model)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 4),
+                        child: Text(
+                            'حرف النموذج مخفي من الورقة (يبقى بملف الإجابات فقط)',
+                            style: TextStyle(fontSize: 12, color: kMuted)),
+                      ),
                     const SizedBox(height: 6),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       Pill(
