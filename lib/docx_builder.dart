@@ -155,7 +155,7 @@ class DocxBuilder {
         final ins = b.instruction.trim().isNotEmpty
             ? b.instruction.trim()
             : (en ? b.type.instructionEn(items.length) : b.type.instruction(items.length));
-        if (b.showInstr && ins.trim() != '-' && ins.trim().isNotEmpty && !_unnum(b.type)) {
+        if (ins.trim().isNotEmpty && !_unnum(b.type)) {
           _p('$ins${q.branches.length > 1 ? '  (${_num(b.marks)})' : ''}',
               bold: true, after: 60);
         }

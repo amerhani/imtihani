@@ -230,12 +230,8 @@ class Branch {
       List<Question>? picked,
       this.instruction = '',
       this.words = '',
-      this.lines,
-      this.showInstr = true})
+      this.lines})
       : picked = picked ?? <Question>[];
-
-  /// العين: إظهار صيغة الفرع (الافتراضية أو المكتوبة) على الورقة.
-  bool showInstr;
 
   QType type;
   int marks;
@@ -260,7 +256,6 @@ class Branch {
         'instruction': instruction,
         'words': words,
         if (lines != null) 'lines': lines,
-        if (!showInstr) 'showInstr': false,
       };
 
   factory Branch.fromJson(Map<String, dynamic> j) => Branch(
@@ -269,7 +264,6 @@ class Branch {
         instruction: (j['instruction'] as String?) ?? '',
         words: (j['words'] as String?) ?? '',
         lines: j['lines'] as int?,
-        showInstr: (j['showInstr'] as bool?) ?? true,
         picked: ((j['picked'] as List?) ?? const [])
             .map((q) => Question.fromJson(q as Map<String, dynamic>))
             .toList(),
