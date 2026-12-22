@@ -311,6 +311,8 @@ class PaperDesign {
     this.accent = '#EAF0FA',
     this.textColor = '#000000',
     this.fontAdj = 0,
+    this.minFont = 8,
+    this.boldAll = false,
     this.border = false,
     this.separator = false,
     this.bismillah = false,
@@ -330,6 +332,12 @@ class PaperDesign {
 
   /// زيادة أو نقصان بحجم الخط بالنقاط.
   double fontAdj;
+
+  /// أصغر حجم خط يصل له التصغير التلقائي (صفحة واحدة).
+  double minFont;
+
+  /// جعل كل نص الورقة بخط عريض.
+  bool boldAll;
   bool border;
   bool separator;
   bool bismillah;
@@ -347,6 +355,8 @@ class PaperDesign {
         'accent': accent,
         'textColor': textColor,
         'fontAdj': fontAdj,
+        'minFont': minFont,
+        'boldAll': boldAll,
         'border': border,
         'separator': separator,
         'bismillah': bismillah,
@@ -363,6 +373,8 @@ class PaperDesign {
         accent: (j['accent'] as String?) ?? '#EAF0FA',
         textColor: (j['textColor'] as String?) ?? '#000000',
         fontAdj: ((j['fontAdj'] as num?) ?? 0).toDouble(),
+        minFont: ((j['minFont'] as num?) ?? 8).toDouble(),
+        boldAll: (j['boldAll'] as bool?) ?? false,
         border: (j['border'] as bool?) ?? false,
         separator: (j['separator'] as bool?) ?? false,
         bismillah: (j['bismillah'] as bool?) ?? false,

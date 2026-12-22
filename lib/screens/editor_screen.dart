@@ -1359,6 +1359,7 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ]),
         const SizedBox(height: 8),
+        if (!q.branches.every((b) => b.type == QType.free))
         TextFormField(
           key: ValueKey('title-${identityHashCode(q)}'),
           initialValue: q.title,

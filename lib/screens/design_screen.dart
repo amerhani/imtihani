@@ -116,6 +116,21 @@ class _DesignScreenState extends State<DesignScreen> {
           _stepper('${ds.fontAdj >= 0 ? '+' : ''}${ds.fontAdj.toStringAsFixed(1)}',
               () => _chg(() => ds.fontAdj = (ds.fontAdj - 0.5).clamp(-3, 5)),
               () => _chg(() => ds.fontAdj = (ds.fontAdj + 0.5).clamp(-3, 5))),
+          SwitchRow(
+              title: 'خط عريض لكل النص',
+              subtitle: 'يطبع الورقة كلها بخط غامق.',
+              value: ds.boldAll,
+              onChanged: (v) => _chg(() => ds.boldAll = v)),
+          _label('أصغر حجم خط عند التصغير التلقائي (صفحة واحدة)'),
+          _stepper('${ds.minFont.toStringAsFixed(1)}',
+              () => _chg(() => ds.minFont = (ds.minFont - 0.5).clamp(5, 14)),
+              () => _chg(() => ds.minFont = (ds.minFont + 0.5).clamp(5, 14))),
+          const Padding(
+            padding: EdgeInsets.only(top: 4, bottom: 4),
+            child: Text(
+                'كلما قلّ الرقم يسمح بتصغير أكبر. ارفعه إذا صار الخط صغيراً جداً، وستمتد الورقة لصفحة ثانية بدل التصغير. أو أطفئ "صفحة واحدة" من شاشة الورقة جاهزة.',
+                style: TextStyle(fontSize: 13, color: kMuted)),
+          ),
           _label('لون النصوص'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final c in _textColors)

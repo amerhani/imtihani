@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:share_plus/share_plus.dart';
+import '../docx_builder.dart';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
@@ -58,6 +61,27 @@ class _DoneScreenState extends State<DoneScreen> {
       await action(bytes);
     } catch (e) {
       if (mounted) snack(context, 'تعذّر إنشاء الملف: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _word() async {
+    if (_busy) return;
+    if (!await requireEmail(context)) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = DocxBuilder(d).build();
+      final name = '${d.titleText} ${d.subject}.docx';
+      await Share.shareXFiles([
+        XFile.fromData(bytes,
+            name: name,
+            mimeType:
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+      ], fileNameOverrides: [name]);
+    } catch (e) {
+      if (mounted) snack(context, 'تعذّر إنشاء ملف Word: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -290,6 +314,13 @@ class _DoneScreenState extends State<DoneScreen> {
                   ? null
                   : () => _run((bytes) => Printing.sharePdf(
                       bytes: bytes, filename: _fileName)),
+            ),
+            const SizedBox(height: 10),
+            BigButton(
+              label: 'حفظ كملف Word (قابل للتعديل)',
+              icon: Icons.description,
+              outlined: true,
+              onPressed: _busy ? null : _word,
             ),
             const SizedBox(height: 10),
             BigButton(

@@ -209,7 +209,7 @@ class PdfBuilder {
     if (draft.fitOnePage && !fitted) {
       // نصغّر الخط نصف نقطة في كل مرة حتى تتسع الورقة (نموذج واحد) في صفحة.
       var fp = fontPt;
-      while (fp > 8.0) {
+      while (fp > draft.design.minFont) {
         final n = await PdfBuilder(draft, fontPt: fp, logoB64: logoB64, exact: true)
             ._countExamPages();
         if (n <= 1) break;
@@ -249,7 +249,7 @@ class PdfBuilder {
 
   pw.ThemeData _theme() {
     final t = pw.ThemeData.withFont(
-      base: _regular,
+      base: draft.design.boldAll ? _bold : _regular,
       bold: _bold,
       fontFallback: [_symbols, _symbolsBold],
     );
