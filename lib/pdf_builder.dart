@@ -23,7 +23,8 @@ class _Item {
 
 class _Br {
   _Br(this.type, this.marks, this.items,
-      {this.instruction = '', this.words = '', this.lines = 0});
+      {this.instruction = '', this.words = '', this.lines = 0, this.showInstr = true});
+  final bool showInstr;
   final QType type;
   final int marks;
   final List<_Item> items;
@@ -185,6 +186,7 @@ class PdfBuilder {
         brs.add(_Br(b.type, b.marks, items,
             instruction: b.instruction.trim(),
             words: b.words.trim(),
+            showInstr: b.showInstr,
             // أسطر يحددها المدرس بنفسه تُطبع دائماً؛ الافتراضية فقط تتبع خيار الإجابة على الورقة.
             lines: b.lines ?? (draft.answerOnPaper ? b.lineCount : 0)));
       }
@@ -727,7 +729,7 @@ class PdfBuilder {
     );
   }
 
-  String _instr(_Br b) => b.instruction.trim() == '-'
+  String _instr(_Br b) => (!b.showInstr || b.instruction.trim() == '-')
       ? ''
       : b.instruction.isNotEmpty
       ? b.instruction
@@ -764,7 +766,7 @@ class PdfBuilder {
         children.add(_bar('$pre $t', b.marks));
         children.addAll(_wordsBox(b));
         children.addAll(_branchItems(_Br(b.type, b.marks, b.items.sublist(1),
-            instruction: ' ', words: b.words, lines: b.lines), base));
+            instruction: ' ', words: b.words, lines: b.lines, showInstr: b.showInstr), base));
         return pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: children,

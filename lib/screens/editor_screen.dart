@@ -977,7 +977,8 @@ class _EditorScreenState extends State<EditorScreen> {
         const SizedBox(height: 6),
         if (b.type != QType.free)
         TextFormField(
-          key: ValueKey('ins-${identityHashCode(b)}'),
+          key: ValueKey('ins-${identityHashCode(b)}-${b.showInstr}'),
+          enabled: b.showInstr,
           initialValue: b.instruction,
           textDirection: dir,
           onChanged: (v) {
@@ -986,7 +987,19 @@ class _EditorScreenState extends State<EditorScreen> {
           },
           decoration: InputDecoration(
               labelText: 'صيغة الفرع (اختياري)',
-              hintText: _ltr
+              suffixIcon: IconButton(
+                tooltip: b.showInstr ? 'إخفاء الصيغة من الورقة' : 'إظهار الصيغة',
+                icon: Icon(
+                    b.showInstr ? Icons.visibility : Icons.visibility_off,
+                    color: b.showInstr ? kTeal : kMuted),
+                onPressed: () {
+                  setState(() => b.showInstr = !b.showInstr);
+                  _touch();
+                },
+              ),
+              hintText: !b.showInstr
+                  ? 'مخفية — لن تظهر على الورقة'
+                  : _ltr
                   ? b.type.instructionEn(b.picked.length)
                   : b.type.instruction(b.picked.length),
               isDense: true),
