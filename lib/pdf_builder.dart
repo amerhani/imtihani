@@ -727,7 +727,9 @@ class PdfBuilder {
     );
   }
 
-  String _instr(_Br b) => b.instruction.isNotEmpty
+  String _instr(_Br b) => b.instruction.trim() == '-'
+      ? ''
+      : b.instruction.isNotEmpty
       ? b.instruction
       : (en
           ? b.type.instructionEn(b.items.length)
@@ -744,6 +746,30 @@ class PdfBuilder {
     final pre = _qPre(index);
     if (q.branches.length == 1) {
       final b = q.branches.first;
+      // سؤال حر بلا عنوان ولا صيغة: نص السؤال نفسه يكون العنوان داخل الشريط.
+      final promote = q.title.isEmpty &&
+          b.type == QType.free &&
+          b.instruction.isEmpty &&
+          b.items.isNotEmpty &&
+          b.items.first.q.image == null &&
+          b.items.first.q.table == null &&
+          b.items.first.q.text.trim().isNotEmpty &&
+          !hasMath(b.items.first.q.text) &&
+          !b.items.first.q.text.contains('\n');
+      if (promote) {
+        final t = b.items.first.q.text
+            .trim()
+            .replaceAll('**', '')
+            .replaceAll('__', '');
+        children.add(_bar('$pre $t', b.marks));
+        children.addAll(_wordsBox(b));
+        children.addAll(_branchItems(_Br(b.type, b.marks, b.items.sublist(1),
+            instruction: ' ', words: b.words, lines: b.lines), base));
+        return pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: children,
+        );
+      }
       if (q.title.isEmpty) {
         children.add(_bar('$pre ${_instr(b)}', b.marks));
       } else {
