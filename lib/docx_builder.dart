@@ -39,25 +39,37 @@ class DocxBuilder {
       bool border = false}) {
     final runs = StringBuffer();
     final re = RegExp(r'\*\*(.+?)\*\*|__(.+?)__', dotAll: true);
-    var last = 0;
-    void run(String t, {bool b = false, bool u = false}) {
+    void run(String t, {bool b = false, bool u = false, int? fs}) {
       if (t.isEmpty) return;
       runs.write('<w:r><w:rPr>'
           '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'
           '${(bold || b) ? '<w:b/><w:bCs/>' : ''}'
           '${u ? '<w:u w:val="single"/>' : ''}'
           '${rtl ? '<w:rtl/>' : ''}'
-          '<w:sz w:val="$size"/><w:szCs w:val="$size"/></w:rPr>'
+          '<w:sz w:val="${fs ?? size}"/><w:szCs w:val="${fs ?? size}"/></w:rPr>'
           '<w:t xml:space="preserve">${_esc(t)}</w:t></w:r>');
     }
 
     final src = plain(text);
-    for (final m in re.allMatches(src)) {
-      run(src.substring(last, m.start));
-      run(m.group(1) ?? m.group(2)!, b: m.group(1) != null, u: m.group(2) != null);
-      last = m.end;
+    final sz = RegExp(r'\[\[(\d+(?:\.\d+)?):(.*?)\]\]', dotAll: true);
+    void fmt(String t, int fs) {
+      var l = 0;
+      for (final m in re.allMatches(t)) {
+        run(t.substring(l, m.start), fs: fs);
+        run(m.group(1) ?? m.group(2)!,
+            b: m.group(1) != null, u: m.group(2) != null, fs: fs);
+        l = m.end;
+      }
+      run(t.substring(l), fs: fs);
     }
-    run(src.substring(last));
+
+    var ls = 0;
+    for (final m in sz.allMatches(src)) {
+      fmt(src.substring(ls, m.start), size);
+      fmt(m.group(2)!, ((double.tryParse(m.group(1)!) ?? 13) * 2).round());
+      ls = m.end;
+    }
+    fmt(src.substring(ls), size);
     _b.write('<w:p><w:pPr>'
         '${border ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="888888"/></w:pBdr>' : ''}'
         '${rtl ? '<w:bidi/>' : ''}'

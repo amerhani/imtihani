@@ -694,6 +694,150 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  double get _basePt {
+    final st = context.read<AppState>();
+    return st.paperFontPt + d.design.fontAdj;
+  }
+
+  /// حجم الخط عند المؤشر أو التحديد (الأساسي إن لم يوجد حجم مخصص).
+  double _sizeAt(TextEditingController c) {
+    final t = c.text;
+    final sel = c.selection;
+    final a = sel.isValid ? sel.start : t.length;
+    for (final m in StyledController.sizeRe.allMatches(t)) {
+      if (a >= m.start && a <= m.end) return double.parse(m.group(1)!);
+    }
+    return _basePt;
+  }
+
+  String _fmtNum(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+
+  /// يغيّر حجم الجزء المحدد (أو الكلمة عند المؤشر) إلى [n] نقطة، كما في Word.
+  void _setSize(double n) {
+    final c = _actC;
+    if (c == null) return;
+    n = n.clamp(6, 48).toDouble();
+    final t = c.text;
+    var a = c.selection.isValid ? c.selection.start : t.length;
+    var e = c.selection.isValid ? c.selection.end : t.length;
+    final spans = StyledController.sizeRe.allMatches(t).toList();
+    // مؤشر بلا تحديد: نغيّر الجزء الذي هو فيه، أو الكلمة الحالية.
+    if (a == e) {
+      for (final m in spans) {
+        if (a >= m.start && a <= m.end) {
+          final nt = t.replaceRange(m.start, m.end, '[[${_fmtNum(n)}:${m.group(2)}]]');
+          c.value = TextEditingValue(
+              text: nt, selection: TextSelection.collapsed(offset: a));
+          return;
+        }
+      }
+      var ws = a, we = a;
+      while (ws > 0 && !' \n'.contains(t[ws - 1]) && !t.substring(0, ws).endsWith(']]')) {
+        ws--;
+      }
+      while (we < t.length && !' \n'.contains(t[we])) {
+        we++;
+      }
+      if (ws == we) return;
+      a = ws;
+      e = we;
+    }
+    // تحديد داخل جزء واحد بحجم مخصص: نقسمه.
+    for (final m in spans) {
+      if (a >= m.start && e <= m.end) {
+        final inner = m.group(2)!;
+        final off = m.start + '[[${m.group(1)}:'.length;
+        final ia = (a - off).clamp(0, inner.length);
+        final ie = (e - off).clamp(0, inner.length);
+        final old = m.group(1)!;
+        String part(String x, String sz) => x.isEmpty ? '' : '[[$sz:$x]]';
+        final rep = part(inner.substring(0, ia), old) +
+            part(inner.substring(ia, ie), _fmtNum(n)) +
+            part(inner.substring(ie), old);
+        final head = t.substring(0, m.start);
+        c.value = TextEditingValue(
+            text: head + rep + t.substring(m.end),
+            selection: TextSelection.collapsed(offset: head.length + rep.length));
+        return;
+      }
+    }
+    // تحديد يلامس أجزاءً أخرى: نوسّعه ليشملها كاملة ثم نوحّد حجمها.
+    for (final m in spans) {
+      if (m.start < e && m.end > a) {
+        if (m.start < a) a = m.start;
+        if (m.end > e) e = m.end;
+      }
+    }
+    final mid = t.substring(a, e).replaceAllMapped(StyledController.sizeRe, (m) => m.group(2)!);
+    final rep = '[[${_fmtNum(n)}:$mid]]';
+    c.value = TextEditingValue(
+        text: t.replaceRange(a, e, rep),
+        selection: TextSelection.collapsed(offset: a + rep.length));
+  }
+
+  Widget _sizeCtl() {
+    final c = _actC;
+    if (c == null) return const SizedBox();
+    return ListenableBuilder(
+      listenable: c,
+      builder: (_, __) {
+        final v = _sizeAt(c);
+        Widget b(IconData i, double dv) => InkWell(
+              onTap: () => _setSize(v + dv),
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                  width: 40,
+                  height: 34,
+                  child: Icon(i, size: 20, color: kTeal)),
+            );
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+          decoration: BoxDecoration(
+              color: kTealBg, borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            b(Icons.remove, -1),
+            InkWell(
+              onTap: () async {
+                final r = await showDialog<double>(
+                    context: context,
+                    builder: (ctx) {
+                      final tc = TextEditingController(text: _fmtNum(v));
+                      return AlertDialog(
+                        title: const Text('حجم الخط (نقطة)'),
+                        content: TextField(
+                            controller: tc,
+                            autofocus: true,
+                            keyboardType: TextInputType.number),
+                        actions: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('إلغاء')),
+                          FilledButton(
+                              onPressed: () => Navigator.pop(
+                                  ctx, double.tryParse(tc.text.trim())),
+                              child: const Text('تطبيق')),
+                        ],
+                      );
+                    });
+                if (r != null) _setSize(r);
+              },
+              child: SizedBox(
+                  width: 34,
+                  child: Center(
+                      child: Text(_fmtNum(v),
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: kTeal)))),
+            ),
+            b(Icons.add, 1),
+          ]),
+        );
+      },
+    );
+  }
+
   Future<void> _inlineEq(bool chem) async {
     final c = _actC;
     final r = await showEquationEditor(context, chem: chem, inline: true);
@@ -746,6 +890,7 @@ class _EditorScreenState extends State<EditorScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
+                _sizeCtl(),
                 _fmtBtn('∫ معادلة', () => _inlineEq(false), strong: true),
                 _fmtBtn('H₂O كيمياء', () => _inlineEq(true), strong: true),
                 _fmtBtn('B غامق', () => _wrapSel('**', '**'), strong: true),
@@ -1394,6 +1539,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    StyledController.basePt = _basePt;
     final sum = _sum;
     final ok = sum > 0 && sum == d.totalMarks;
     return Scaffold(
@@ -1505,9 +1651,37 @@ class _EditorScreenState extends State<EditorScreen> {
 }
 
 
-/// حقل نص يُظهر **الغامق** و __الخط تحته__ بصرياً أثناء الكتابة (العلامات باهتة).
+/// حقل نص يُظهر **الغامق** و __الخط تحته__ و [[حجم:نص]] بصرياً أثناء الكتابة.
 class StyledController extends TextEditingController {
   StyledController({super.text});
+
+  /// حجم الخط الأساسي للورقة (لحساب نسبة التكبير في الحقل).
+  static double basePt = 12;
+
+  static final sizeRe =
+      RegExp(r'\[\[(\d+(?:\.\d+)?):(.*?)\]\]', dotAll: true);
+
+  List<InlineSpan> _fmt(String t, TextStyle base, TextStyle dim) {
+    final out = <InlineSpan>[];
+    final re = RegExp(r'\*\*(.+?)\*\*|__(.+?)__', dotAll: true);
+    var last = 0;
+    for (final m in re.allMatches(t)) {
+      if (m.start > last) out.add(TextSpan(text: t.substring(last, m.start)));
+      final bold = m.group(1) != null;
+      final inner = (bold ? m.group(1) : m.group(2))!;
+      final mark = bold ? '**' : '__';
+      out.add(TextSpan(text: mark, style: dim));
+      out.add(TextSpan(
+          text: inner,
+          style: bold
+              ? const TextStyle(fontWeight: FontWeight.w900)
+              : const TextStyle(decoration: TextDecoration.underline)));
+      out.add(TextSpan(text: mark, style: dim));
+      last = m.end;
+    }
+    if (last < t.length) out.add(TextSpan(text: t.substring(last)));
+    return out;
+  }
 
   @override
   TextSpan buildTextSpan(
@@ -1515,25 +1689,25 @@ class StyledController extends TextEditingController {
       TextStyle? style,
       required bool withComposing}) {
     final base = style ?? const TextStyle();
-    final dim = base.copyWith(color: const Color(0x44000000), fontWeight: FontWeight.w400);
+    final dim = base.copyWith(
+        color: const Color(0x44000000), fontWeight: FontWeight.w400);
     final spans = <InlineSpan>[];
-    final re = RegExp(r'\*\*(.+?)\*\*|__(.+?)__', dotAll: true);
     var last = 0;
-    for (final m in re.allMatches(text)) {
-      if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
-      final bold = m.group(1) != null;
-      final inner = (bold ? m.group(1) : m.group(2))!;
-      final mark = bold ? '**' : '__';
-      spans.add(TextSpan(text: mark, style: dim));
+    for (final m in sizeRe.allMatches(text)) {
+      if (m.start > last) {
+        spans.addAll(_fmt(text.substring(last, m.start), base, dim));
+      }
+      final n = double.tryParse(m.group(1)!) ?? basePt;
+      final fs = ((base.fontSize ?? 16) * n / basePt).clamp(8.0, 60.0);
+      final tiny = dim.copyWith(fontSize: 9);
+      spans.add(TextSpan(text: '[[${m.group(1)}:', style: tiny));
       spans.add(TextSpan(
-          text: inner,
-          style: bold
-              ? const TextStyle(fontWeight: FontWeight.w900)
-              : const TextStyle(decoration: TextDecoration.underline)));
-      spans.add(TextSpan(text: mark, style: dim));
+          style: TextStyle(fontSize: fs),
+          children: _fmt(m.group(2)!, base, dim)));
+      spans.add(TextSpan(text: ']]', style: tiny));
       last = m.end;
     }
-    if (last < text.length) spans.add(TextSpan(text: text.substring(last)));
+    if (last < text.length) spans.addAll(_fmt(text.substring(last), base, dim));
     return TextSpan(style: base, children: spans);
   }
 }

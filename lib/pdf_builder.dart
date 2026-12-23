@@ -423,12 +423,14 @@ class PdfBuilder {
   pw.Widget _fmtText(String s, pw.TextStyle st) {
     final spans = <pw.TextSpan>[];
     var bold = false, under = false;
+    double? size;
     final buf = StringBuffer();
     void flush() {
       if (buf.isEmpty) return;
       spans.add(pw.TextSpan(
         text: buf.toString(),
         style: st.copyWith(
+          fontSize: size,
           font: bold ? _bold : null,
           decoration: under ? pw.TextDecoration.underline : null,
         ),
@@ -437,8 +439,18 @@ class PdfBuilder {
     }
 
     var i = 0;
+    final sizeOpen = RegExp(r'\[\[(\d+(?:\.\d+)?):');
     while (i < s.length) {
-      if (s.startsWith('**', i)) {
+      final so = s.startsWith('[[', i) ? sizeOpen.matchAsPrefix(s, i) : null;
+      if (so != null) {
+        flush();
+        size = double.tryParse(so.group(1)!);
+        i = so.end;
+      } else if (size != null && s.startsWith(']]', i)) {
+        flush();
+        size = null;
+        i += 2;
+      } else if (s.startsWith('**', i)) {
         flush();
         bold = !bold;
         i += 2;
@@ -461,8 +473,11 @@ class PdfBuilder {
   }
 
   pw.Widget _rich(String s, pw.TextStyle st) {
+    if (hasMath(s)) {
+      s = s.replaceAllMapped(RegExp(r'\[\[\d+(?:\.\d+)?:(.*?)\]\]', dotAll: true), (m) => m[1]!);
+    }
     if (!hasMath(s)) {
-      if (s.contains('**') || s.contains('__')) return _fmtText(s, st);
+      if (s.contains('**') || s.contains('__') || s.contains('[[')) return _fmtText(s, st);
       return _t(s, style: st, textAlign: _al);
     }
     return pw.Wrap(
@@ -760,7 +775,8 @@ class PdfBuilder {
         final t = b.items.first.q.text
             .trim()
             .replaceAll('**', '')
-            .replaceAll('__', '');
+            .replaceAll('__', '')
+            .replaceAllMapped(RegExp(r'\[\[\d+(?:\.\d+)?:(.*?)\]\]', dotAll: true), (m) => m[1]!);
         children.add(_bar('$pre $t', b.marks));
         children.addAll(_wordsBox(b));
         children.addAll(_branchItems(_Br(b.type, b.marks, b.items.sublist(1),
