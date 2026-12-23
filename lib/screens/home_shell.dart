@@ -159,8 +159,6 @@ class _HomeShellState extends State<HomeShell> {
                 const SizedBox(width: 10),
                 quick('من قالب', Icons.auto_awesome_outlined,
                     () => start('template')),
-                const SizedBox(width: 10),
-                quick('حسب المادة', Icons.menu_book_outlined, () => start(null)),
               ]),
             ),
           ),
