@@ -714,13 +714,18 @@ class _EditorScreenState extends State<EditorScreen> {
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
   /// يغيّر حجم الجزء المحدد (أو الكلمة عند المؤشر) إلى [n] نقطة، كما في Word.
-  void _setSize(double n) {
-    final c = _actC;
+  void _setSize(double n, {TextEditingController? ctl, bool whole = false}) {
+    final c = ctl ?? _actC;
     if (c == null) return;
     n = n.clamp(6, 48).toDouble();
     final t = c.text;
     var a = c.selection.isValid ? c.selection.start : t.length;
     var e = c.selection.isValid ? c.selection.end : t.length;
+    if (whole && a == e) {
+      a = 0;
+      e = t.length;
+      if (e == 0) return;
+    }
     final spans = StyledController.sizeRe.allMatches(t).toList();
     // مؤشر بلا تحديد: نغيّر الجزء الذي هو فيه، أو الكلمة الحالية.
     if (a == e) {
@@ -774,6 +779,51 @@ class _EditorScreenState extends State<EditorScreen> {
     c.value = TextEditingValue(
         text: t.replaceRange(a, e, rep),
         selection: TextSelection.collapsed(offset: a + rep.length));
+  }
+
+  /// زر «حجم الخط» في أدوات الفرع: يعرض الأرقام ويطبّق على التحديد، أو على الفقرة كلها.
+  Future<void> _sizePicker(Branch b) async {
+    if (b.picked.isEmpty) {
+      snack(context, 'اكتب فقرة أولاً.');
+      return;
+    }
+    final tq = b.picked.firstWhere((x) => x.id == _lastItem[b],
+        orElse: () => b.picked.last);
+    final c = _ctls[tq.id];
+    if (c == null) return;
+    final cur = _sizeAt(c);
+    const sizes = [8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40];
+    final hasSel = c.selection.isValid && c.selection.start != c.selection.end;
+    final r = await showModalBottomSheet<double>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('حجم الخط',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+                hasSel
+                    ? 'يطبّق على النص المحدد.'
+                    : 'يطبّق على نص الفقرة كلها (حدّد كلمة أولاً لتغيير جزء منها).',
+                style: const TextStyle(fontSize: 13, color: kMuted)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final n in sizes)
+                ChoiceChip(
+                  label: Text('$n',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700)),
+                  selected: cur.round() == n,
+                  onSelected: (_) => Navigator.pop(ctx, n.toDouble()),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (r != null) _setSize(r, ctl: c, whole: true);
   }
 
   Widget _sizeCtl() {
@@ -1168,6 +1218,7 @@ class _EditorScreenState extends State<EditorScreen> {
             _touch();
           }),
           _small(b.lines != null && b.lines! > 0 ? 'أسطر إجابة (${b.lines})' : 'أسطر إجابة', Icons.notes, () => _lines(b)),
+          _small('حجم الخط', Icons.format_size, () => _sizePicker(b)),
           _small('كلمات', Icons.menu_book_outlined, () {
             setState(() => showWords && b.words.isEmpty
                 ? _wordsOpen.remove(b)
