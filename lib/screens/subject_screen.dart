@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'import_screen.dart';
 import 'start_screen.dart';
 
 /// (الاسم الظاهر، اسم المادة في الورقة، الرمز، ورقة إنكليزية؟)
@@ -66,6 +67,11 @@ class SubjectScreen extends StatelessWidget {
                     onTap: () {
                       draft.subject = s.$2;
                       draft.lang = s.$4 ? 'en' : 'ar';
+                      if (mode == 'import') {
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => ImportScreen(draft: draft)));
+                        return;
+                      }
                       if (mode != null) {
                         StartScreen.go(context, draft,
                             sample: mode == 'template');
