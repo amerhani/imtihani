@@ -244,7 +244,7 @@ class _DoneScreenState extends State<DoneScreen> {
                 const Divider(height: 1),
                 SwitchRow(
                   title: 'صفحة واحدة',
-                  subtitle: 'يصغّر الخط والتباعد تلقائياً ليتسع الامتحان في ورقة واحدة.',
+                  subtitle: 'يصغّر الخط تلقائياً ليتسع الامتحان في ورقة، ولا ينزل عن "أصغر حجم خط" (من التصميم ← الخط). أطفئه ليبقى الخط كما اخترته.',
                   value: d.fitOnePage,
                   onChanged: (v) {
                     setState(() => d.fitOnePage = v);
