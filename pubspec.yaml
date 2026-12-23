@@ -20,7 +20,7 @@ dependencies:
   http: ^1.2.0
   archive: ^3.6.1
   file_picker: ^8.1.2
-  syncfusion_flutter_pdf: ^27.1.58
+  syncfusion_flutter_pdf: ^33.2.13
   share_plus: ^10.1.4
   google_sign_in: ^6.2.1
 
