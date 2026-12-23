@@ -1317,6 +1317,11 @@ class _EditorScreenState extends State<EditorScreen> {
           ]),
         ),
         IconButton(
+          tooltip: 'حجم الخط والتنسيق',
+          icon: const Icon(Icons.format_size, size: 21, color: kTeal),
+          onPressed: () => _fn(p, b).requestFocus(),
+        ),
+        IconButton(
           tooltip: 'أدوات: معادلة، صورة، جدول، خيارات',
           icon: const Icon(Icons.tune, size: 20, color: kTeal),
           onPressed: () => _openFull(b, p),
