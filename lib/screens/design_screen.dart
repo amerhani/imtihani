@@ -112,10 +112,30 @@ class _DesignScreenState extends State<DesignScreen> {
         ]);
       case 1:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('حجم الخط'),
-          _stepper('${ds.fontAdj >= 0 ? '+' : ''}${ds.fontAdj.toStringAsFixed(1)}',
-              () => _chg(() => ds.fontAdj = (ds.fontAdj - 0.5).clamp(-3, 5)),
-              () => _chg(() => ds.fontAdj = (ds.fontAdj + 0.5).clamp(-3, 5))),
+          _label('حجم الخط (بالنقطة، مثل Word)'),
+          Builder(builder: (ctx) {
+            final base = ctx.read<AppState>().paperFontPt;
+            final abs = base + ds.fontAdj;
+            void setAbs(double v) =>
+                _chg(() => ds.fontAdj = v.clamp(8, 20).toDouble() - base);
+            String fmt(double v) =>
+                v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _stepper(fmt(abs), () => setAbs(abs.ceilToDouble() - 1),
+                  () => setAbs(abs.floorToDouble() + 1)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final n in [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20])
+                  ChoiceChip(
+                    label: Text('$n',
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700)),
+                    selected: (abs - n).abs() < 0.26,
+                    onSelected: (_) => setAbs(n.toDouble()),
+                  ),
+              ]),
+            ]);
+          }),
           SwitchRow(
               title: 'خط عريض لكل النص',
               subtitle: 'يطبع الورقة كلها بخط غامق.',
