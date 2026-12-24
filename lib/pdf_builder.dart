@@ -293,7 +293,9 @@ class PdfBuilder {
     // علامة العين: إخفاء حرف النموذج (A/B) من ورقة الطالب.
     if (!h.model) modelLabel = '';
     final base = pw.TextStyle(fontSize: fontPt, lineSpacing: 2);
-    final titleSize = fontPt + const [3.0, 5.0, 7.0][h.scale.clamp(0, 2).toInt()];
+    final titleSize = h.size > 0
+        ? h.size + 3
+        : fontPt + const [3.0, 5.0, 7.0][h.scale.clamp(0, 2).toInt()];
     final head = _headerBlock(modelLabel);
     final ds = draft.design;
     return pw.MultiPage(
@@ -338,13 +340,13 @@ class PdfBuilder {
         children: [
           if (ds.footer.trim().isNotEmpty)
             _t(ds.footer.trim() + (ds.pageNum ? '   ·   ' : ''),
-                style: const pw.TextStyle(fontSize: 9)),
+                style: pw.TextStyle(fontSize: ds.footerSize)),
           if (ds.pageNum)
             _t(
                 en
                     ? 'Page ${ctx.pageNumber} of ${ctx.pagesCount}'
                     : 'صفحة ${_n(ctx.pageNumber)} من ${_n(ctx.pagesCount)}',
-                style: const pw.TextStyle(fontSize: 9)),
+                style: pw.TextStyle(fontSize: ds.footerSize)),
         ],
       ),
       build: (ctx) => [
@@ -602,7 +604,9 @@ class PdfBuilder {
   pw.Widget? _headerBlock(String modelLabel) {
     final h = draft.header;
     if (!h.show) return null;
-    final size = const [9.0, 10.5, 12.0][h.scale.clamp(0, 2).toInt()];
+    final size = h.size > 0
+        ? h.size
+        : const [9.0, 10.5, 12.0][h.scale.clamp(0, 2).toInt()];
     final st = pw.TextStyle(fontSize: size, font: _bold);
     pw.Widget line(String s, pw.TextAlign a) =>
         _t(s, style: st, textAlign: a);

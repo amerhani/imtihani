@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'info_screen.dart';
 import '../widgets/header_editor.dart';
+import '../widgets/pt_picker.dart';
 
 const _textColors = <(String, String)>[
   ('أسود', '#000000'),
@@ -222,6 +223,15 @@ class _DesignScreenState extends State<DesignScreen> {
               title: 'ترقيم الصفحات',
               value: ds.pageNum,
               onChanged: (v) => _chg(() => ds.pageNum = v)),
+          _label('حجم خط التذييل (بالنقطة)'),
+          PtPicker(
+            value: ds.footerSize,
+            min: 6,
+            max: 16,
+            presets: const [7, 8, 9, 10, 11, 12, 14],
+            onChanged: (v) => _chg(() => ds.footerSize = v),
+          ),
+          const SizedBox(height: 8),
           LabeledField(
             label: 'نص أسفل الصفحات (مثل: يتبع)',
             controller: _footer,

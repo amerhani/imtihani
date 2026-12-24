@@ -312,6 +312,7 @@ class PaperDesign {
     this.textColor = '#000000',
     this.fontAdj = 0,
     this.minFont = 11,
+    this.footerSize = 9,
     this.boldAll = false,
     this.border = false,
     this.separator = false,
@@ -336,6 +337,9 @@ class PaperDesign {
   /// أصغر حجم خط يصل له التصغير التلقائي (صفحة واحدة).
   double minFont;
 
+  /// حجم خط التذييل (النقطة).
+  double footerSize;
+
   /// جعل كل نص الورقة بخط عريض.
   bool boldAll;
   bool border;
@@ -356,6 +360,7 @@ class PaperDesign {
         'textColor': textColor,
         'fontAdj': fontAdj,
         'minFont': minFont,
+        'footerSize': footerSize,
         'boldAll': boldAll,
         'border': border,
         'separator': separator,
@@ -374,6 +379,7 @@ class PaperDesign {
         textColor: (j['textColor'] as String?) ?? '#000000',
         fontAdj: ((j['fontAdj'] as num?) ?? 0).toDouble(),
         minFont: ((j['minFont'] as num?) ?? 11).toDouble(),
+        footerSize: ((j['footerSize'] as num?) ?? 9).toDouble(),
         boldAll: (j['boldAll'] as bool?) ?? false,
         border: (j['border'] as bool?) ?? false,
         separator: (j['separator'] as bool?) ?? false,
@@ -455,6 +461,9 @@ class HeaderOptions {
 
   /// حجم خط الترويسة: 0 صغير، 1 متوسط، 2 كبير.
   int scale = 1;
+
+  /// حجم خط الترويسة بالنقطة. 0 يعني استعمال الدرجة (scale).
+  double size = 0;
   bool ministry = true;
   bool directorate = true;
   bool school = true;
@@ -491,6 +500,7 @@ class HeaderOptions {
   Map<String, dynamic> toJson() => {
         'show': show,
         'scale': scale,
+        'size': size,
         'ministry': ministry,
         'directorate': directorate,
         'school': school,
@@ -518,6 +528,7 @@ class HeaderOptions {
     final legacyStudent = j['studentLine'] as bool?;
     h.show = (j['show'] as bool?) ?? true;
     h.scale = ((j['scale'] as int?) ?? 1).clamp(0, 2).toInt();
+    h.size = ((j['size'] as num?) ?? 0).toDouble();
     h.ministry = (j['ministry'] as bool?) ?? true;
     h.directorate = (j['directorate'] as bool?) ?? true;
     h.school = (j['school'] as bool?) ?? true;

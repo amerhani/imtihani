@@ -8,6 +8,7 @@ import '../models.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'pt_picker.dart';
 
 /// محرر الترويسة: كل جزء فيها اختياري (إضافة أو حذف)، مع تعديل النصوص والشعار والحجم.
 /// يُستعمل في خطوة معلومات الورقة وفي شاشة تعديل الترويسة لاحقاً.
@@ -143,14 +144,16 @@ class _HeaderEditorState extends State<HeaderEditor> {
               ),
               if (h.show) ...[
                 const Divider(height: 20),
-                const Text('حجم خط الترويسة',
+                const Text('حجم خط الترويسة (بالنقطة)',
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                SegmentBar(
-                  labels: HeaderOptions.labels,
-                  index: h.scale,
-                  onChanged: (i) => _set(() => h.scale = i),
+                PtPicker(
+                  value: h.size > 0 ? h.size : const [9.0, 10.5, 12.0][h.scale],
+                  min: 6,
+                  max: 20,
+                  presets: const [7, 8, 9, 10, 11, 12, 14, 16],
+                  onChanged: (v) => _set(() => h.size = v),
                 ),
               ],
             ],
