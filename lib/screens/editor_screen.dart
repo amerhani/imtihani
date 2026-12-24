@@ -71,12 +71,9 @@ class _EditorScreenState extends State<EditorScreen> {
               _activeQ = p;
               _activeB = b;
             });
-          } else if (_activeQ?.id == p.id) {
-            setState(() {
-              _activeQ = null;
-              _activeB = null;
-            });
           }
+          // عند فقدان التركيز لا نخفي شريط التنسيق: لمس أزراره يغلق الكيبورد
+          // فيتحرك التخطيط، وكان إخفاؤه يلغي اللمسة قبل أن تنفَّذ.
         });
         return f;
       });
@@ -471,6 +468,8 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {
       d.questions.add(ExamQuestion(branches: [Branch(type: t)]));
       _cur = d.questions.length - 1;
+      _activeQ = null;
+      _activeB = null;
     });
     _touch();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -665,6 +664,25 @@ class _EditorScreenState extends State<EditorScreen> {
   TextEditingController? get _actC =>
       _activeQ == null ? null : _ctls[_activeQ!.id];
 
+  /// إغلاق شريط التنسيق والعودة لشريط الإدراج.
+  void _dismissFmt() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _activeQ = null;
+      _activeB = null;
+    });
+  }
+
+  /// يعيد التركيز لحقل النص بعد تنفيذ أمر من الشريط (يعيد الكيبورد).
+  void _refocus() {
+    final q = _activeQ;
+    final b = _activeB;
+    if (q == null || b == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _activeQ == q) _fn(q, b).requestFocus();
+    });
+  }
+
   void _wrapSel(String l, String r) {
     final c = _actC;
     if (c == null) return;
@@ -680,6 +698,7 @@ class _EditorScreenState extends State<EditorScreen> {
           : TextSelection(
               baseOffset: a + l.length, extentOffset: a + l.length + mid.length),
     );
+    _refocus();
   }
 
   void _putAt(TextEditingController? c, String s) {
@@ -692,6 +711,7 @@ class _EditorScreenState extends State<EditorScreen> {
       text: t.replaceRange(a, e, s),
       selection: TextSelection.collapsed(offset: a + s.length),
     );
+    _refocus();
   }
 
   double get _basePt {
@@ -715,6 +735,11 @@ class _EditorScreenState extends State<EditorScreen> {
 
   /// يغيّر حجم الجزء المحدد (أو الكلمة عند المؤشر) إلى [n] نقطة، كما في Word.
   void _setSize(double n, {TextEditingController? ctl, bool whole = false}) {
+    _setSizeRaw(n, ctl: ctl, whole: whole);
+    if (ctl == null) _refocus();
+  }
+
+  void _setSizeRaw(double n, {TextEditingController? ctl, bool whole = false}) {
     final c = ctl ?? _actC;
     if (c == null) return;
     n = n.clamp(6, 48).toDouble();
@@ -940,6 +965,7 @@ class _EditorScreenState extends State<EditorScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
+                _fmtBtn('✕ إغلاق', _dismissFmt),
                 _sizeCtl(),
                 _fmtBtn('∫ معادلة', () => _inlineEq(false), strong: true),
                 _fmtBtn('H₂O كيمياء', () => _inlineEq(true), strong: true),
@@ -1406,7 +1432,11 @@ class _EditorScreenState extends State<EditorScreen> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
                   FocusManager.instance.primaryFocus?.unfocus();
-                  setState(() => _cur = i);
+                  setState(() {
+                    _cur = i;
+                    _activeQ = null;
+                    _activeB = null;
+                  });
                   if (_scroll.hasClients) _scroll.jumpTo(0);
                 },
                 child: Container(
