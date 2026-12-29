@@ -36,9 +36,7 @@ class Cloud extends ChangeNotifier {
 
   /// الإيميل هو إيميل المدير (حتى لو لم يدخل بكلمة السر بعد).
   bool get isAdminEmail =>
-      kAdminEmail.isNotEmpty &&
-      signedIn &&
-      email.toLowerCase() == kAdminEmail.toLowerCase();
+      signedIn && kAdminEmails.contains(email.toLowerCase());
 
   bool get enabled => kFbApiKey.isNotEmpty && kFbProjectId.isNotEmpty;
   bool get signedIn => _uid != null && _refresh != null && _email != null;
@@ -48,10 +46,7 @@ class Cloud extends ChangeNotifier {
       Uri.encodeComponent(email.trim().toLowerCase()).replaceAll('.', '%2E');
   String get email => _email ?? '';
   bool get isAdmin =>
-      kAdminEmail.isNotEmpty &&
-      signedIn &&
-      email.toLowerCase() == kAdminEmail.toLowerCase() &&
-      _adminSession;
+      signedIn && kAdminEmails.contains(email.toLowerCase()) && _adminSession;
 
   Future<void> _save() async {
     Future<void> put(String k, String? v) async =>

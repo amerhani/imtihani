@@ -3,5 +3,6 @@
 const kFbApiKey = 'AIzaSyBbsXS9xi-DYj1CNVxruK8f5n4osCmuL2A';
 const kFbProjectId = 'imtihani-a10e5';
 
-/// إيميل المدير: وحده يرى صفحة إحصائيات المشتركين.
-const kAdminEmail = 'amer.hani86@gmail.com';
+/// إيميلات المالكين: وحدهم يرون صفحة إحصائيات المشتركين.
+/// قواعد Firestore لازم تسمح بنفس الإيميلات.
+const kAdminEmails = ['bbasqaat@gmail.com', 'amer.hani86@gmail.com'];
