@@ -1,0 +1,55 @@
+// تطبيق أندرويد خفيف يفتح موقع التطبيق بشاشة كاملة، فكل تحديث للموقع يصل وحده.
+// القيم تأتي من ملف app.properties بجانب هذا الملف (اسم الحزمة، الرابط، الإصدار).
+plugins { id 'com.android.application' }
+
+def cfg = new Properties()
+file('app.properties').withInputStream { cfg.load(it) }
+
+android {
+    namespace 'iq.amerhani.shell'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId cfg.appId
+        minSdk 21
+        targetSdk 35
+        versionCode cfg.versionCode as int
+        versionName cfg.versionName
+        resValue 'string', 'app_name', cfg.appName
+        buildConfigField 'String', 'START_URL', '"' + cfg.startUrl + '"'
+        buildConfigField 'String', 'SCOPE', '"' + cfg.scope + '"'
+        buildConfigField 'String', 'BAR_COLOR', '"' + cfg.barColor + '"'
+        manifestPlaceholders = [providerAuthority: cfg.appId + '.files']
+    }
+
+    buildFeatures { buildConfig true }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        release {
+            if (System.getenv('SHELL_KEYSTORE')) {
+                storeFile file(System.getenv('SHELL_KEYSTORE'))
+                storePassword System.getenv('SHELL_KEYSTORE_PASS')
+                keyAlias System.getenv('SHELL_KEY_ALIAS')
+                keyPassword System.getenv('SHELL_KEY_PASS') ?: System.getenv('SHELL_KEYSTORE_PASS')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // بلا مفتاح في البيئة يُوقَّع بمفتاح التجربة (debug) في هذا الجهاز.
+            signingConfig System.getenv('SHELL_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+}
