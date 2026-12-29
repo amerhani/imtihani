@@ -4,4 +4,4 @@ const kFbApiKey = 'AIzaSyBbsXS9xi-DYj1CNVxruK8f5n4osCmuL2A';
 const kFbProjectId = 'imtihani-a10e5';
 
 /// إيميل المدير: وحده يرى صفحة إحصائيات المشتركين.
-const kAdminEmail = 'bbasqaat@gmail.com';
+const kAdminEmail = 'amer.hani86@gmail.com';
