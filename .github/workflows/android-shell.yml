@@ -109,6 +109,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -123,7 +127,7 @@ jobs:
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -138,7 +142,9 @@ jobs:
             adb shell input keyevent 4; sleep 3
             adb shell monkey -p com.amerhani.imtihani -c android.intent.category.LAUNCHER 1; sleep 10
             adb exec-out screencap -p > out/screen-2.png
+            sleep 20
             adb logcat -d > out/logcat.txt
+            adb shell dumpsys package com.google.android.webview | grep versionName | head -1
             adb shell pidof com.amerhani.imtihani && echo RUNNING || echo NOT_RUNNING
             grep -E " shell|chromium" out/logcat.txt | tail -40 || true
             grep -E "FATAL EXCEPTION" out/logcat.txt && exit 1 || echo "no crash"
@@ -146,5 +152,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: imtihani-phone-test
+          name: imtihani-phone-test-${{ matrix.api }}
           path: out/*.png

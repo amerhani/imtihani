@@ -220,6 +220,7 @@ public class ShellActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             Log.i(TAG, "page finished " + url + " title=" + view.getTitle());
+            if (inScope(url)) checkStarted(url);
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 view.evaluateJavascript(script, null);
             }
@@ -238,6 +239,60 @@ public class ShellActivity extends Activity {
                     + "</body></html>";
             view.loadDataWithBaseURL(null, page, "text/html", "utf-8", null);
         }
+    }
+
+    private boolean warned;
+
+    /**
+     * الموقع يحتاج نسخة حديثة من «Android System WebView». إذا الهاتف قديم وما
+     * اشتغل الموقع خلال 25 ثانية، نطلب تحديثها بدل ما تبقى الشاشة بيضاء.
+     */
+    private void checkStarted(final String url) {
+        main.postDelayed(new Runnable() {
+            public void run() {
+                if (warned || isFinishing() || !url.equals(web.getUrl())) return;
+                web.evaluateJavascript(
+                        "!!document.querySelector('flutter-view,flt-glass-pane,flt-scene-host')",
+                        new ValueCallback<String>() {
+                            public void onReceiveValue(String ok) {
+                                if ("true".equals(ok) || warned || isFinishing()) return;
+                                warned = true;
+                                Log.w(TAG, "site did not start; webview " + webViewVersion());
+                                askUpdate();
+                            }
+                        });
+            }
+        }, 25000);
+    }
+
+    private String webViewVersion() {
+        try {
+            android.content.pm.PackageInfo p = WebViewCompat.getCurrentWebViewPackage(this);
+            return p == null ? "?" : p.packageName + " " + p.versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private void askUpdate() {
+        new AlertDialog.Builder(this)
+                .setTitle("يحتاج تحديث")
+                .setMessage("حتى يشتغل التطبيق، حدّث «Android System WebView» من متجر Play، ثم ارجع واضغط إعادة المحاولة.")
+                .setPositiveButton("تحديث", (d, w) -> {
+                    android.content.pm.PackageInfo p = WebViewCompat.getCurrentWebViewPackage(this);
+                    String id = p == null ? "com.google.android.webview" : p.packageName;
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)));
+                    } catch (ActivityNotFoundException e) {
+                        openOutside("https://play.google.com/store/apps/details?id=" + id);
+                    }
+                    warned = false;
+                })
+                .setNegativeButton("إعادة المحاولة", (d, w) -> {
+                    warned = false;
+                    web.reload();
+                })
+                .show();
     }
 
     private class Chrome extends WebChromeClient {
