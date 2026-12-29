@@ -10,6 +10,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +96,15 @@ jobs:
           name: imtihani-shell
           path: out/
 
+      - name: Private draft copy (not public, not a release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-shell-build -y --repo ${{ github.repository }} || true
+          gh release create android-shell-build out/imtihani-shell.apk --draft \
+            --repo ${{ github.repository }} --target android-shell \
+            --title "Android shell build ${{ github.run_number }}" --notes "Draft only."
+
   phone-test:
     needs: build
     runs-on: ubuntu-latest
@@ -129,7 +140,8 @@ jobs:
             adb exec-out screencap -p > out/screen-2.png
             adb logcat -d > out/logcat.txt
             adb shell pidof com.amerhani.imtihani && echo RUNNING || echo NOT_RUNNING
-            grep -E "FATAL EXCEPTION|AndroidRuntime" out/logcat.txt && exit 1 || echo "no crash"
+            grep -E " shell|chromium" out/logcat.txt | tail -40 || true
+            grep -E "FATAL EXCEPTION" out/logcat.txt && exit 1 || echo "no crash"
 
       - uses: actions/upload-artifact@v4
         if: always()

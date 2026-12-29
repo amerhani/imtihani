@@ -219,6 +219,7 @@ public class ShellActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            Log.i(TAG, "page finished " + url + " title=" + view.getTitle());
             if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 view.evaluateJavascript(script, null);
             }
@@ -227,6 +228,7 @@ public class ShellActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
             if (!req.isForMainFrame()) return;
+            Log.w(TAG, "page error " + err.getErrorCode() + " " + err.getDescription());
             String page = "<!doctype html><html dir=rtl><meta charset=utf-8>"
                     + "<meta name=viewport content='width=device-width,initial-scale=1'>"
                     + "<body style='font-family:sans-serif;text-align:center;padding:80px 24px;color:#333'>"
